@@ -1,11 +1,11 @@
 # Observação do tracking nativo da CRA no Portainer
 
-O n8n continua como único emissor de produção. O [runbook do Rails](https://github.com/ricardoisus/evo-ai-crm-community/blob/main/docs/whatsapp-tracking-cra.md) descreve as regras, os importadores e o contrato da observação.
+O n8n continua como único emissor de produção. O [runbook do Rails](https://github.com/ricardoisus/evo-ai-crm-community/blob/cf9291563fbd65d340e856d224f9bdc13d400a82/docs/whatsapp-tracking-cra.md) descreve as regras, os importadores e o contrato da observação.
 
 | Stacks do Portainer | Revisão integrada | Tag GHCR |
 | --- | --- | --- |
-| `02_evo_crm` e `03_evo_crm_sidekiq` | pendente: [Rails PR 49](https://github.com/ricardoisus/evo-ai-crm-community/pull/49) | pendente |
-| `08_evo_frontend` | pendente: [Frontend PR 33](https://github.com/ricardoisus/evo-ai-frontend-community/pull/33) | pendente |
+| `02_evo_crm` e `03_evo_crm_sidekiq` | [Rails PR 49](https://github.com/ricardoisus/evo-ai-crm-community/pull/49) | `ghcr.io/ricardoisus/evo-ai-crm-community:vetorial-cf92915@sha256:74f6a88a7348f4a9b9c95bda35082363a609ed4389d18586521b3d38463567f2` |
+| `08_evo_frontend` | [Frontend PR 33](https://github.com/ricardoisus/evo-ai-frontend-community/pull/33) | `ghcr.io/ricardoisus/evo-ai-frontend-community:vetorial-f94aabb@sha256:fab62737479078a9acf431e7d4ee05ad2a8810754af738623ec36a1b12e21903` |
 
 Não use as imagens `vetorial-d6dcf6c` e `vetorial-b4fb10e`: com elas a observação não registra as mensagens da caixa.
 
@@ -59,7 +59,7 @@ Remova o serviço, depois o secret (`docker secret rm cra-site-snapshot`) e o ar
 
 1. **Chave de visitante.** Com um identificador sintético (`a1` repetido 24 vezes), compare o resultado de `cra.key(...)` no banco legado com `WhatsappTracking::CraSiteIntake.new(secret: ENV.fetch('WHATSAPP_TRACKING_CRA_DEDUP_SECRET')).visitor_key('a1' * 24)` no serviço descartável. Compare os dois sem registrar a chave de deduplicação. Se divergirem, não importe o estado do site e reporte.
 2. **Regras.** Rode `bundle exec rake whatsapp_tracking:configure_cra` com `WHATSAPP_TRACKING_CRA_INBOX_ID`. Sem `WHATSAPP_TRACKING_COMMIT_CONFIGURATION=true` a execução é um ensaio. Confirme a caixa anexada, a regra ativa da CRA e a etapa Pré-Qualificado; repita com o commit e confira os dois destinos e as seis regras publicadas.
-3. **Estado do site.** Exporte pelo [SQL somente leitura](https://github.com/ricardoisus/evo-ai-crm-community/blob/main/docs/whatsapp-tracking/cra-website.sql) e importe pelo mecanismo acima. Confira as contagens no ensaio, aplique com `WHATSAPP_TRACKING_COMMIT_WEBSITE=true` e descarte o snapshot.
+3. **Estado do site.** Exporte pelo [SQL somente leitura](https://github.com/ricardoisus/evo-ai-crm-community/blob/cf9291563fbd65d340e856d224f9bdc13d400a82/docs/whatsapp-tracking/cra-website.sql) e importe pelo mecanismo acima. Confira as contagens no ensaio, aplique com `WHATSAPP_TRACKING_COMMIT_WEBSITE=true` e descarte o snapshot.
 4. **Ligue a observação** com as variáveis da tabela.
 5. **Endpoint do site.** Valide com entrada sintética, incluindo revogação. Em `observe`, eventos de site e revogações são gravados, mas `crm_intake` responde 202 **sem gravar nada**: este endpoint nunca pode virar o destino principal nesse modo.
 6. **Meta Test Events.** A observação não envia conversões, e uma regra em modo de observação também não. Para validar a CAPI, rode uma única vez, num serviço descartável que receba também `WHATSAPP_TRACKING_META_TEST_CODE`, este script sintético com `bin/rails runner`:
