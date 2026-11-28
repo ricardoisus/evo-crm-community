@@ -16,30 +16,36 @@ As três stacks são gerenciadas no Portainer. Aplique as mudanças sobre o comp
 1. Escolha um horário de pouco movimento: as chaves estrangeiras para `messages`, `inboxes` e `lead_acquisition_scope_events` pedem um bloqueio breve.
 2. Faça o backup do banco do CRM no primário do Postgres, em formato `pg_dump -Fc`, para uma pasta restrita fora do Git. Confira que o comando terminou com sucesso, que o arquivo não está vazio e que `pg_restore --list` o lê. Sem essa conferência, pare.
 3. Confirme que estas nove versões ainda não estão em `schema_migrations`: `20261127120000`, `20261127121000`, `20261127122000`, `20261127123000`, `20261127124000`, `20261127125000`, `20261127130000`, `20261128120000` e `20261128130000`.
-4. Atualize **somente o web**. Ele está com `RUN_MIGRATIONS=true` e roda `db:prepare` sozinho no boot; não há passo manual de migration. Espere o serviço ficar saudável e confira as nove versões.
-5. Só então atualize o Sidekiq (`RUN_MIGRATIONS=false`) para o mesmo digest. Um Sidekiq novo antes das migrations aceita as mensagens, mas perde a observação delas.
+4. Atualize **somente o web**, já com as variáveis da fase 1 (seção seguinte). Ele está com `RUN_MIGRATIONS=true` e roda `db:prepare` sozinho no boot; não há passo manual de migration. Espere o serviço ficar saudável e confira as nove versões.
+5. Só então atualize o Sidekiq (`RUN_MIGRATIONS=false`) para o mesmo digest, também com as variáveis da fase 1. Um Sidekiq novo antes das migrations aceita as mensagens, mas perde a observação delas.
 6. Com Rails e Sidekiq saudáveis, atualize o frontend. A tela nova depende da API nova, por isso vem por último. Preserve comandos, redes, rotas, políticas de atualização, configurações e as demais imagens.
 
 ## Variáveis
 
-Carregue as credenciais com as referências do runbook do Rails, usando o cofre. Valores e ID da caixa ficam fora do Git.
+Carregue as credenciais com as referências do runbook do Rails, usando o cofre. Valores e ID da caixa ficam fora do Git. Confira antes que `CRA_ACQUISITION_ENABLED` está `true` nos dois serviços Rails: sem ela as mensagens chegam sem origem. Se não estiver, **pare e peça autorização**, porque ligá-la muda o comportamento de produção (aquisição e cards).
+
+**Fase 1, junto com a troca de imagem.** As tarefas copiam as variáveis do web, então estas precisam existir antes de qualquer tarefa.
 
 | Variável | Web | Sidekiq |
 | --- | --- | --- |
 | `WHATSAPP_TRACKING_CRA_DEDUP_SECRET` e credenciais Meta dos dois datasets | sim | sim |
 | `WHATSAPP_TRACKING_CRA_SITE_TOKEN` | sim | não |
 | `WHATSAPP_TRACKING_CRA_AD_READ_TOKEN` | não | sim |
-| `CRA_ACQUISITION_ENABLED=true` (conferir o valor atual; sem ele as mensagens chegam sem origem) | sim | sim |
-| `WHATSAPP_TRACKING_OBSERVE_INBOX_IDS` com somente a caixa CRA | sim | sim |
 | `WHATSAPP_TRACKING_DELIVERY_ENABLED=false` | sim | sim |
 | `WHATSAPP_TRACKING_DELIVERY_INBOX_IDS` e `WHATSAPP_TRACKING_CRA_PRODUCTION_OWNER_INBOX_ID` vazias | sim | sim |
+
+**Fase 2, só depois de configurar as regras e importar o estado** (passo 4 de "Configuração e observação").
+
+| Variável | Web | Sidekiq |
+| --- | --- | --- |
+| `WHATSAPP_TRACKING_OBSERVE_INBOX_IDS` com somente a caixa CRA | sim | sim |
 | `WHATSAPP_TRACKING_CRA_SITE_ENABLED=true` e `WHATSAPP_TRACKING_CRA_SITE_MODE=observe` | sim | não |
 
-Defina `WHATSAPP_TRACKING_OBSERVE_INBOX_IDS` somente depois de configurar as regras (seção seguinte).
+Não exclua a caixa da CRA durante o rollout.
 
 ## Como executar as tarefas
 
-Os serviços Rails não permitem entrar no container. Cada tarefa roda num serviço Swarm descartável, com a mesma imagem por digest, as mesmas variáveis, secrets e rede do web, `RUN_MIGRATIONS=false`, entrypoint vazio e `--restart-condition none`. Leia a saída com `docker service logs` e remova o serviço ao terminar.
+Os serviços Rails não permitem entrar no container. Os comandos `docker` desta página rodam num manager do Swarm. Cada tarefa roda num serviço Swarm descartável, com a mesma imagem por digest, as mesmas variáveis, secrets e rede do web, `RUN_MIGRATIONS=false`, entrypoint vazio e `--restart-condition none`. Leia a saída com `docker service logs` e remova o serviço ao terminar.
 
 Os importadores leem a entrada padrão, que um serviço Swarm não recebe. Entregue o JSON como Docker secret temporário, compactado:
 
@@ -53,16 +59,74 @@ No serviço descartável, monte com `--secret source=cra-site-snapshot,target=sn
 sh -c 'gunzip -c /run/secrets/snapshot.gz | bundle exec rake whatsapp_tracking:import_cra_website'
 ```
 
+Scripts Ruby desta página seguem o mesmo caminho: `docker secret create cra-check script.rb`, montagem com `--secret source=cra-check,target=check.rb` e comando `bundle exec rails runner /run/secrets/check.rb`. Remova o serviço e o secret ao terminar.
+
 Remova o serviço, depois o secret (`docker secret rm cra-site-snapshot`) e o arquivo de origem. Um secret aceita até 500 KB; se o arquivo compactado passar disso, pare e redefina o mecanismo. Não coloque o snapshot em variável de ambiente nem em log.
 
 ## Configuração e observação
 
-1. **Chave de visitante.** Com um identificador sintético (`a1` repetido 24 vezes), compare o resultado de `cra.key(...)` no banco legado com `WhatsappTracking::CraSiteIntake.new(secret: ENV.fetch('WHATSAPP_TRACKING_CRA_DEDUP_SECRET')).visitor_key('a1' * 24)` no serviço descartável. Compare os dois sem registrar a chave de deduplicação. Se divergirem, não importe o estado do site e reporte.
+1. **Chave de visitante.** Compare, para um identificador sintético, o valor do legado e o do Evo. No banco do rastreamento legado:
+
+   ```sql
+   SELECT cra.key(repeat('a1', 24));
+   ```
+
+   No serviço descartável:
+
+   ```ruby
+   puts WhatsappTracking::CraSiteIntake.new(secret: ENV.fetch('WHATSAPP_TRACKING_CRA_DEDUP_SECRET')).visitor_key('a1' * 24)
+   ```
+
+   Os dois resultados têm 64 caracteres e precisam ser iguais. Se divergirem, não importe o estado do site e reporte. Nunca imprima a chave de deduplicação.
 2. **Regras.** Rode `bundle exec rake whatsapp_tracking:configure_cra` com `WHATSAPP_TRACKING_CRA_INBOX_ID`. Sem `WHATSAPP_TRACKING_COMMIT_CONFIGURATION=true` a execução é um ensaio. Confirme a caixa anexada, a regra ativa da CRA e a etapa Pré-Qualificado; repita com o commit e confira os dois destinos e as seis regras publicadas.
-3. **Estado do site.** Exporte pelo [SQL somente leitura](https://github.com/ricardoisus/evo-ai-crm-community/blob/cf9291563fbd65d340e856d224f9bdc13d400a82/docs/whatsapp-tracking/cra-website.sql) e importe pelo mecanismo acima. Confira as contagens no ensaio, aplique com `WHATSAPP_TRACKING_COMMIT_WEBSITE=true` e descarte o snapshot.
-4. **Ligue a observação** com as variáveis da tabela.
-5. **Endpoint do site.** Valide com entrada sintética, incluindo revogação. Em `observe`, eventos de site e revogações são gravados, mas `crm_intake` responde 202 **sem gravar nada**: este endpoint nunca pode virar o destino principal nesse modo.
-6. **Meta Test Events.** A observação não envia conversões, e uma regra em modo de observação também não. Para validar a CAPI, rode uma única vez, num serviço descartável que receba também `WHATSAPP_TRACKING_META_TEST_CODE`, este script sintético com `bin/rails runner`:
+3. **Estado do site.** Exporte do banco do rastreamento legado com o [SQL somente leitura](https://github.com/ricardoisus/evo-ai-crm-community/blob/cf9291563fbd65d340e856d224f9bdc13d400a82/docs/whatsapp-tracking/cra-website.sql). O `-q` é obrigatório: sem ele `BEGIN` e `ROLLBACK` entram no arquivo e a importação falha.
+
+   ```sh
+   umask 077
+   psql -qAtX -v ON_ERROR_STOP=1 -d "$BANCO_LEGADO" < cra-website.sql > snapshot.json
+   ```
+
+   Importe pelo mecanismo acima. Confira as contagens no ensaio, aplique com `WHATSAPP_TRACKING_COMMIT_WEBSITE=true` e apague o snapshot e o secret.
+4. **Ligue a observação** com as variáveis da fase 2.
+5. **Endpoint do site.** O endpoint é `POST /webhook/cra-whatsapp-site-v1` na URL pública da API, somente por HTTPS. O script abaixo **grava no banco de produção um visitante sintético e o revoga em seguida**. Rode-o no serviço descartável, com `EVO_API_PUBLIC_URL` apontando para a URL pública da API:
+
+   ```ruby
+   require 'json'
+   require 'net/http'
+   require 'securerandom'
+
+   url = URI.join(ENV.fetch('EVO_API_PUBLIC_URL'), '/webhook/cra-whatsapp-site-v1')
+   abort 'use HTTPS' unless url.is_a?(URI::HTTPS)
+
+   visitor = SecureRandom.hex(24)
+   base = { version: 1, client: 'cra', visitor_id: visitor }
+   batch = base.merge(
+     kind: 'site_batch', first_touch: {}, last_touch: {},
+     consent: { analytics: true, ads: false, basis: 'explicit', version: WhatsappTracking::CraSiteContract::VERSION,
+                at: (Time.now.to_f * 1000).to_i },
+     events: [{ event_id: SecureRandom.uuid, type: 'whatsapp_click', path: '/', occurred_at: Time.now.utc.iso8601,
+                page_url: "https://#{WhatsappTracking::CraConversion::WEBSITE_HOST}/" }]
+   )
+   intake = { version: 1, client: 'cra', kind: 'crm_intake', event_id: SecureRandom.uuid,
+              page_url: "https://#{WhatsappTracking::CraConversion::WEBSITE_HOST}/",
+              contact: { name: 'Teste sintético', phone: '+5511999999999' },
+              contact_consent: { accepted: true, version: 'cra-contact-v1', at: Time.now.utc.iso8601 } }
+   revoke = base.merge(kind: 'revoke', analytics: false, ads: false, revoked_at: Time.now.utc.iso8601)
+
+   send_payload = lambda do |label, payload|
+     headers = { 'Content-Type' => 'application/json', 'X-CRA-Tracking-Token' => ENV.fetch('WHATSAPP_TRACKING_CRA_SITE_TOKEN') }
+     headers['X-CRA-Rate-Key'] = SecureRandom.hex(32) unless payload[:kind] == 'revoke'
+     puts "#{label}: #{Net::HTTP.post(url, JSON.generate(payload), headers).code}"
+   end
+
+   send_payload.call('site_batch', batch)
+   send_payload.call('crm_intake', intake)
+   send_payload.call('revoke', revoke)
+   send_payload.call('site_batch revogado', batch)
+   ```
+
+   Resultado esperado: `site_batch: 202`, `crm_intake: 202`, `revoke: 202` e `site_batch revogado: 409`. Nenhum contato ou card é criado. Em `observe`, eventos de site e revogações são gravados, mas `crm_intake` responde 202 **sem gravar nada**: este endpoint nunca pode virar o destino principal nesse modo.
+6. **Meta Test Events.** A observação não envia conversões, e uma regra em modo de observação também não. Para validar a CAPI, rode uma única vez, num serviço descartável que receba também `WHATSAPP_TRACKING_META_TEST_CODE`, este script sintético, entregue como descrito em "Como executar as tarefas":
 
    ```ruby
    code = ENV.fetch('WHATSAPP_TRACKING_META_TEST_CODE')
@@ -79,7 +143,7 @@ Remova o serviço, depois o secret (`docker secret rm cra-site-snapshot`) e o ar
    ```
 
    Espere `accepted` e confira o evento na aba Test Events. O dataset de mensagens exige um identificador de clique real e não é testado com dado sintético.
-7. **Saúde e isolamento.** Confira os três serviços, que a Vetorial não gera registros, que não há envios de produção do Evo e que o log não traz `event_capture_failed` nem `ad_capture_failed`.
+7. **Saúde e isolamento.** Confira os três serviços, que a Vetorial não gera registros, que não há envios de produção do Evo e que os logs do web e do Sidekiq não trazem `event_capture_failed`, `ad_capture_failed`, `site_candidate_capture_failed` nem `site_intake_unavailable`. Repita a leitura dos logs no mesmo dia.
 
 ## Origem "site" durante a observação
 
@@ -87,14 +151,15 @@ O destino da borda não muda neste rollout e continua só no legado. Por isso o 
 
 ## Comparação com o legado
 
-A aba Histórico mostra ID do evento, origem, regra, etapa e horário. Para comparar em lote, use esta consulta somente leitura no banco do CRM, informando `inbox` e `since` por `psql -v`:
+A aba Histórico mostra ID do evento, origem, regra, etapa e horário. Para comparar em lote, use esta consulta somente leitura no banco do CRM, informando `inbox` e `since` por `psql -v` e entregando o SQL por `-f` ou pela entrada padrão (com `-c` as variáveis não são substituídas). Os horários saem em UTC:
 
 ```sql
 BEGIN READ ONLY;
+SET LOCAL timezone = 'UTC';
 SELECT d.event_id, d.event->>'event_name' AS evento,
        CASE d.event->>'action_source' WHEN 'business_messaging' THEN 'ctwa' ELSE d.event->>'action_source' END AS origem,
        d.dataset_id AS destino, to_timestamp((d.event->>'event_time')::bigint) AS horario_evento,
-       s.name AS estagio, d.rule_name AS regra, d.created_at AS registrado_em
+       s.name AS estagio, d.rule_name AS regra, d.created_at AT TIME ZONE 'UTC' AS registrado_em
 FROM whatsapp_tracking_deliveries d
 LEFT JOIN pipeline_stages s ON s.id = d.stage_id
 WHERE d.mode = 'observation' AND d.inbox_id = :'inbox' AND d.created_at >= :'since'
@@ -108,4 +173,4 @@ A virada também depende de um PR próprio de manutenção e da conferência de 
 
 ## Recuo
 
-Limpe `WHATSAPP_TRACKING_OBSERVE_INBOX_IDS` no web e no Sidekiq e desligue `WHATSAPP_TRACKING_CRA_SITE_ENABLED`. Se necessário, restaure imagens e configurações pelo backup do Portainer; as migrations são aditivas e as imagens anteriores convivem com elas. Preserve o banco e os registros para análise.
+Limpe `WHATSAPP_TRACKING_OBSERVE_INBOX_IDS` no web e no Sidekiq e desligue `WHATSAPP_TRACKING_CRA_SITE_ENABLED`. Se necessário, restaure imagens e configurações pelo backup do Portainer; as migrations são aditivas e as imagens anteriores convivem com elas. Ao voltar à imagem anterior, a agenda criada pela versão nova continua no Redis e aponta para uma classe que deixa de existir: remova-a com `Sidekiq::Cron::Job.destroy('whatsapp_tracking_sweep_job')` num serviço descartável. Preserve o banco e os registros para análise.
