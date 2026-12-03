@@ -247,7 +247,7 @@ def main():
     sys.path.insert(0, "/Users/ricardohenrique/Private")
     from private_env import load_private_env
     key = load_private_env("openai.env", keys=["atendimento"])["atendimento"]
-    meter = Meter(args.output / "gasto.json", limit=float(os.environ.get("EVAL_LIMIT_USD", "1.0")))
+    meter = Meter(args.output / "gasto.json", limit=min(1.0, float(os.environ.get("EVAL_LIMIT_USD", "1.0"))))
     model = OpenAI(key, MODEL, project=PROJECT)
     post = model.post
     model.post = lambda path, **kwargs: meter.openai(post, path, **kwargs)
