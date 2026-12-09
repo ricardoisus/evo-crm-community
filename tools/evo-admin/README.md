@@ -64,7 +64,19 @@ docker buildx build --platform linux/amd64 --build-arg VCS_REF=$(git rev-parse -
 Deploy: trocar só a imagem do serviço `05_evo_processor_evo_processor` pelo Portainer (mesmo procedimento do
 `agent-control.py`), com backup do compose. **Rollback:** voltar à imagem anterior
 `evoapicloud/evo-ai-processor-community@sha256:75b090e811b23afac0846dbd739824272f1543a9d3cc756af9e411adcf846e48`.
-Sem migrações: a camada só troca um arquivo Python.
+Sem migrações: a camada troca `custom_tools.py` e acrescenta a rota de transcrição por agente.
+
+## Transcrição de áudio por canal
+Liga por vínculo canal↔agente nativo, nunca global. Requer CRM com a coluna
+`agent_bot_inboxes.audio_transcription_enabled` e o processor com a rota `/vetorial/transcribe`.
+Ativar/desativar (padrão: desligado):
+```bash
+curl -X POST "$EVO_API/api/v1/inboxes/<inbox_id>/set_agent_bot" -H "api_access_token: $EVO_API_ACCESS_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"agent_bot":"<agent_bot_id>","agent_bot_config":{"audio_transcription_enabled":true}}'
+```
+(só a chave enviada em `agent_bot_config` muda; as demais opções do vínculo ficam como estão.)
+Usa a chave cadastrada no próprio agente (OpenAI); agente sem chave própria → sem transcrição, mensagem segue como antes.
 
 ## Testes
 ```bash
