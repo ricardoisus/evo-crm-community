@@ -7,8 +7,10 @@ CLI de uma só arquivo (`evo_admin.py`, Python 3 padrão) sobre a API que a pró
 ## Autenticação
 Token de acesso pessoal do Evo (`api_access_token`), lido de `EVO_API_ACCESS_TOKEN` no ambiente ou de
 `/Users/ricardohenrique/Private/credenciais/Evo/evo.env`. (`EVO_API_BEARER` aceita um JWT de sessão, que expira.)
-O token é criado uma vez por quem administra o Evo (API `POST /api/v1/access_tokens` do auth, ou a tela de
-tokens) e guardado no `.env` acima. Confira o nome, sem valor: `python3 /Users/ricardohenrique/Private/private_env.py check credenciais/Evo/evo.env`.
+Token atual: `agentes-ia-evo-admin` (criado em 09/12/2026 em Configurações → Tokens de Acesso), com escopos de
+leitura/criação/edição de agentes, chaves de IA, ferramentas, canais, bots e etiquetas, **sem exclusão**.
+Para refazer: criar outro token com esses escopos (`POST /api/v1/access_tokens` no auth, ou a tela) e guardar
+no `.env` acima (modo 600). Confira o nome, sem valor: `python3 /Users/ricardohenrique/Private/private_env.py check credenciais/Evo/evo.env`.
 
 ```bash
 python3 tools/evo-admin/evo_admin.py whoami
