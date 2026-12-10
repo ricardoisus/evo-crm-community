@@ -1,0 +1,45 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Conversa (falsa, leitura)</title>
+<style>#msgs{height:200px;overflow-y:auto}.m{height:40px}</style></head>
+<body>
+<!-- Como no real: a conversa vem de IGDThreadDetailQuery; rolar para cima busca as antigas (IGDMessageListOffMsysQuery).
+     Cada balão tem o botão "Responda à mensagem de <username>". -->
+<main role="main"><div id="msgs"></div>
+  <div role="textbox" contenteditable="true" aria-placeholder="Mensagem..." id="c"></div></main>
+<script>
+  const key = location.pathname.split('/').filter(Boolean)[2];
+  async function gql(name, variables) {
+    const r = await fetch('/api/graphql', {method: 'POST', headers: {'X-FB-Friendly-Name': name,
+      'Content-Type': 'application/x-www-form-urlencoded'},
+      body: 'fb_api_req_friendly_name=' + name + '&variables=' + encodeURIComponent(JSON.stringify(variables))});
+    return r.json();
+  }
+  let cursor = null, loading = false;
+  const box = document.getElementById('msgs');
+  function render(conn, user, top) {
+    const rows = [];
+    for (const e of conn.edges) {
+      const row = document.createElement('div'); row.className = 'm';
+      row.textContent = e.node.text_body || e.node.content_type;
+      const b = document.createElement('div'); b.setAttribute('role', 'button');
+      b.setAttribute('aria-label', 'Responda à mensagem de ' + user); row.appendChild(b);
+      rows.push(row);
+    }
+    rows.reverse();
+    if (top) { box.prepend(...rows); box.scrollTop = 40 * rows.length; } else { box.append(...rows); box.scrollTop = box.scrollHeight; }
+    cursor = conn.page_info.has_next_page ? conn.page_info.end_cursor : null;
+  }
+  let user = '';
+  gql('IGDThreadDetailQuery', {thread_key: '1'});  // pré-carga de outra conversa (ruído)
+  gql('IGDThreadDetailQuery', {thread_key: key}).then(d => {
+    const t = d.data.get_slide_thread_nullable.as_ig_direct_thread;
+    user = t.users[0].username;
+    render(t.slide_messages, user, false);
+  });
+  box.addEventListener('scroll', async () => {
+    if (loading || !cursor || box.scrollTop > 5) return;
+    loading = true;
+    const d = await gql('IGDMessageListOffMsysQuery', {thread_key: key, cursor});
+    render(d.data.fetch__SlideThread.as_ig_direct_thread.slide_messages, user, true);
+    loading = false;
+  });
+</script></body></html>

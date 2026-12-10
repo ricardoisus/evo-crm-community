@@ -13,7 +13,7 @@ import time
 from dataclasses import asdict
 from typing import Any, Awaitable, Callable
 
-from fastapi import FastAPI, Path, Request
+from fastapi import FastAPI, Path, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
@@ -28,12 +28,16 @@ from .port import (
     BrowserUnavailable,
     ProfileNotFound,
     SessionBlocked,
+    ThreadNotFound,
 )
 from .store import Store, now_iso, text_hash
 
 log = logging.getLogger("instagram_gateway")
 
 USERNAME_RE = re.compile(r"^[A-Za-z0-9._]{1,30}$")
+THREAD_KEY_RE = re.compile(r"^\d{1,40}$")
+THREADS_MAX = 2000
+HISTORY_MAX = 200
 MAX_TEXT = 1000  # limite do Direct
 
 
@@ -224,6 +228,29 @@ class Gateway:
 
         return await self.guarded(run)
 
+    async def threads(self, max_threads: int) -> dict[str, Any]:
+        async def run():
+            res = await self.browser.list_threads(max_threads)
+            body: dict[str, Any] = {"count": len(res.items), "complete": bool(res.complete),
+                                    "threads": [asdict(t) for t in res.items], "read_at": now_iso()}
+            if not res.complete:
+                body["motivo"] = res.motivo or "leitura_incompleta"
+            return body
+
+        return await self.guarded(run)
+
+    async def thread(self, username: str, thread_key: str | None, limit: int) -> dict[str, Any]:
+        async def run():
+            try:
+                h = await self.browser.read_thread(username, thread_key, limit)
+            except ThreadNotFound:
+                raise ApiError(404, "conversa_nao_encontrada")
+            msgs = [{k: v for k, v in asdict(m).items() if k != "timestamp_ms"} for m in h.messages]
+            return {"username": h.username, "thread_key": h.thread_key, "count": len(msgs), "complete": h.complete,
+                    "opened": h.opened, "messages": msgs, "read_at": now_iso()}
+
+        return await self.guarded(run)
+
     async def send(self, msg: MessageIn) -> tuple[dict[str, Any], bool]:
         """Retorna (resposta, é_repetição)."""
         key, sha = msg.idempotency_key, text_hash(msg.text)
@@ -351,6 +378,20 @@ def create_app(settings: Settings, browser: BrowserPort, store: Store | None = N
         if not USERNAME_RE.match(username):
             raise ApiError(422, "requisicao_invalida", campos=["username"])
         return await gw.profile(username.lower())
+
+    @app.get("/threads")
+    async def get_threads(max: int = Query(1000, ge=1, le=THREADS_MAX)):  # noqa: A002 - nome do parâmetro na URL
+        return await gw.threads(max)
+
+    @app.get("/threads/{username}")
+    async def get_thread(username: str = Path(min_length=1, max_length=31),
+                         limit: int = Query(50, ge=1, le=HISTORY_MAX), thread_key: str | None = Query(None)):
+        username = username.lstrip("@")
+        if not USERNAME_RE.match(username):
+            raise ApiError(422, "requisicao_invalida", campos=["username"])
+        if thread_key is not None and not THREAD_KEY_RE.match(thread_key):
+            raise ApiError(422, "requisicao_invalida", campos=["thread_key"])
+        return await gw.thread(username.lower(), thread_key, limit)
 
     @app.post("/messages")
     async def post_message(msg: MessageIn):

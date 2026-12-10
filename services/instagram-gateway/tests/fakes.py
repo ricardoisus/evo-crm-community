@@ -4,7 +4,9 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from instagram_gateway.port import Follower, FollowersResult, ProfileNotFound, SendResult, SessionBlocked, SessionCheck
+from instagram_gateway.direct import DirectMessage, DirectThread
+from instagram_gateway.port import (Follower, FollowersResult, ProfileNotFound, SendResult, SessionBlocked, SessionCheck,
+                                    ThreadHistory, ThreadNotFound, ThreadsResult)
 
 
 class FakeBrowser:
@@ -43,6 +45,26 @@ class FakeBrowser:
         if username not in self.profiles:
             raise ProfileNotFound()
         return dict(self.profiles[username])
+
+    threads_complete = True
+    thread_reads: list = []
+
+    async def list_threads(self, max_threads: int):
+        if self.block:
+            raise SessionBlocked(self.block)
+        items = [DirectThread("ana.semijoias", "Ana", "111222", "9001", "INBOX", False, "2026-12-10T12:00:00.000Z", ["ana.semijoias"]),
+                 DirectThread("pedido", "P", "333", "9002", "PENDING", False, None, ["pedido"])][:max_threads]
+        return ThreadsResult(items, self.threads_complete, None if self.threads_complete else "paginacao_interrompida")
+
+    async def read_thread(self, username: str, thread_key, limit: int):
+        if self.block:
+            raise SessionBlocked(self.block)
+        self.thread_reads = self.thread_reads + [(username, thread_key, limit)]
+        if username != "ana.semijoias":
+            raise ThreadNotFound()
+        msgs = [DirectMessage("m1", "saida", "texto", "Oi Ana", "2026-12-09T12:00:00.000Z", 1),
+                DirectMessage("m2", "entrada", "audio", "[áudio de 12s]", "2026-12-09T12:05:00.000Z", 2)][-limit:]
+        return ThreadHistory(username, thread_key or "111222", msgs, complete=True, opened=True)
 
     async def send_message(self, username, text, before_send):
         if self.block:

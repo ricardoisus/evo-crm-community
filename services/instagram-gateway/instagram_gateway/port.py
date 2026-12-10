@@ -45,6 +45,10 @@ class ProfileNotFound(Exception):
     pass
 
 
+class ThreadNotFound(Exception):
+    """Não há conversa no Direct com essa pessoa (nem na caixa de entrada lida, nem nas solicitações)."""
+
+
 class BrowserUnavailable(Exception):
     """Falha técnica do navegador (não iniciou, travou, seletor sumiu). Nunca carrega conteúdo de mensagem."""
 
@@ -84,6 +88,24 @@ class SendResult:
     extra: dict[str, Any] = field(default_factory=dict)
 
 
+@dataclass
+class ThreadsResult:
+    """Conversas do Direct (caixa de entrada + solicitações). `complete` = a lista foi lida até o fim."""
+    items: list[Any]  # direct.DirectThread
+    complete: bool = True
+    motivo: str | None = None
+
+
+@dataclass
+class ThreadHistory:
+    """Histórico de uma conversa, do mais antigo para o mais novo, limitado. `complete` = chegou ao início."""
+    username: str
+    thread_key: str | None
+    messages: list[Any]  # direct.DirectMessage
+    complete: bool
+    opened: bool  # a conversa foi aberta (o Instagram marca como vista) ou bastou a pré-carga da caixa de entrada
+
+
 class BrowserPort(Protocol):
     async def check_session(self) -> SessionCheck:
         """Checagem leve: abre a página inicial e confere login. Levanta SessionBlocked se houver checkpoint."""
@@ -93,6 +115,13 @@ class BrowserPort(Protocol):
 
     async def read_profile(self, username: str) -> dict[str, Any]:
         """Perfil no formato do business_discovery + is_private; imagens já como data URL."""
+
+    async def list_threads(self, max_threads: int) -> ThreadsResult:
+        """Conversas existentes no Direct (caixa de entrada rolada pela própria página + solicitações)."""
+
+    async def read_thread(self, username: str, thread_key: str | None, limit: int) -> ThreadHistory:
+        """Últimas `limit` mensagens da conversa com a pessoa. Levanta ThreadNotFound se não houver conversa.
+        Nunca digita nada."""
 
     async def send_message(self, username: str, text: str, before_send: Callable[[], Awaitable[None]]) -> SendResult:
         """Abre o Direct, procura a pessoa, digita e envia.

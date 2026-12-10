@@ -31,6 +31,7 @@ inclusive inexistente, responde `401 {"erro":"nao_autorizado"}`. Não há `/docs
 |---|---|---|---|
 | 401 | `nao_autorizado` | token ausente/errado | erro de configuração |
 | 404 | `perfil_nao_encontrado` | `/profiles/:username` inexistente | triagem sem dados |
+| 404 | `conversa_nao_encontrada` | `/threads/:username` sem conversa no Direct (ou `thread_key` de outra pessoa) | sem histórico a importar |
 | 409 | `ocupado` | outra ação em curso (fila de 1) | tentar no próximo ciclo; não é erro |
 | 422 | `requisicao_invalida` (+ `campos: [...]`) | corpo/username inválido; nunca ecoa o corpo | bug do chamador |
 | 422 | `idempotency_key_reutilizada` | mesma chave com outro `username` ou outro texto | bug do chamador |
@@ -137,6 +138,35 @@ Garantias: a chave é gravada (SQLite, `synchronous=FULL`) como `enviando` **ant
 depois disso, o próximo pedido com a chave recebe `incerto/interrompido`. Se a Evo desistir por timeout, o envio
 continua até o fim e grava o resultado. O texto nunca é gravado (só SHA-256) nem registrado em log.
 
+### `GET /threads?max=1000` (conversas existentes no Direct)
+Abre a caixa de entrada, rola a lista de conversas (a página busca as próximas) e abre as solicitações
+(`/direct/requests/`, sem aceitar nada). **Não abre nenhuma conversa** (nada fica "visto").
+```json
+{"count": 33, "complete": true, "read_at": "…",
+ "threads": [{"username": "ana.semijoias", "full_name": "Ana", "thread_key": "104189227646994", "thread_id": "2932…",
+              "folder": "INBOX", "is_group": false, "last_activity_at": "2026-12-10T16:18:02.000Z",
+              "usernames": ["ana.semijoias"]}]}
+```
+`folder`: `INBOX` (Principal/Geral) ou `PENDING` (solicitação). `complete: false` + `motivo` (`teto_atingido`,
+`paginacao_interrompida`, `solicitacoes_nao_lidas`) = lista parcial: quem está nela tem conversa, mas a ausência
+não prova nada. `max` 1–2000.
+
+### `GET /threads/{username}?limit=50[&thread_key=…]` (histórico de uma conversa)
+Com `thread_key` (da lista acima) abre `/direct/t/<thread_key>/`; sem ele procura a conversa nas primeiras páginas
+da caixa de entrada e nas solicitações. Lê as mensagens que a página carrega (20 mais novas) e rola a conversa para
+cima com a roda do mouse até `limit` (1–200) ou o início. **Nunca digita.** Abrir a conversa a marca como vista no
+Instagram.
+```json
+{"username": "ana.semijoias", "thread_key": "104189227646994", "count": 2, "complete": true, "opened": true,
+ "read_at": "…", "messages": [
+   {"id": "mid.$…", "direction": "saida", "kind": "texto", "text": "Oi, Ana!", "sent_at": "2026-12-09T15:00:00.000Z"},
+   {"id": "mid.$…", "direction": "entrada", "kind": "audio", "text": "[áudio de 39s]", "sent_at": "…"}]}
+```
+Mensagens do mais antigo ao mais novo. `kind`: `texto`, `audio` ("[áudio de Ns]"; o áudio não é baixado),
+`story` ("[respondeu a um story] …"), `compartilhamento` ("[compartilhou uma publicação] …"), `whatsapp`
+("[compartilhou um número de WhatsApp] …"), `aviso` (avisos do Instagram), `midia` ("[imagem]", "[vídeo]"…).
+Reações não entram. `complete: false` = havia mais antigas além do `limit`.
+
 **Timeouts na Evo:** `POST /messages` leva tipicamente 30–120 s (navegação + digitação humana); usar read
 timeout ≥ 180 s. `GET /followers` com ~150 seguidores ≈ 30 s; `GET /profiles` ≈ 10–20 s.
 
@@ -234,6 +264,19 @@ Agora ele navega e clica como uma pessoa e lê as respostas de rede que a própr
   → botão "Conversa" → campo `div[role="textbox"][aria-placeholder="Mensagem..."]`. Envio confirmado quando
   cresce o número de nós de texto com o fim da mensagem fora do campo **e** o texto saiu do campo (a conversa não
   usa `role=row`).
+
+- **Leitura do Direct (10/12/2026):** a caixa de entrada dispara GraphQL `PolarisDirectInboxQuery`
+  (`get_slide_mailbox_for_iris_subscription.threads_by_folder` / `threads_by_system_folder_and_ig_inbox_folder`:
+  `edges[].node.as_ig_direct_thread` com `users[].username`, `thread_key`, `system_folder`, `slide_messages`) e, a
+  cada rolagem da lista, `IGDThreadListProfessionalOffMsysPaginationQuery` (`fetch__SlideMailbox`); também
+  pré-carrega `IGDThreadDetailQuery` das conversas visíveis. Solicitações: `PolarisDirectMessageRequestQuery`.
+  Conversa (`/direct/t/<thread_key>/`): `IGDThreadDetailQuery` (`get_slide_thread_nullable`, 20 mensagens da mais
+  nova para a mais antiga, `page_info.has_next_page` = há mais antigas) e, ao rolar para cima,
+  `IGDMessageListOffMsysQuery` (`fetch__SlideThread`). Direção: `sender_fbid` igual a
+  `viewer.interop_messaging_user_fbid` = saída. `content_type`: `TEXT`, `AUDIOS`, `MESSAGE_INLINE_SHARE`,
+  `MONTAGE_SHARE_XMA`, `WHATS_APP_NUMBER_SHARE_XMA`, `REACTION_LOG_XMAT`, `IG_DETECTED_OUTCOMES_XMAT`,
+  `LINK_CTAXMAT`. `tombstone_reason: "blocked"` aparece em mensagens normais (não é apagada). Exploração com 5
+  navegações, sem digitar nada, sem sinal de restrição.
 
 Formatos reais (só estrutura, valores fictícios) em `tests/fixtures/real/`; o site falso dos testes se comporta
 como a página real (é ela que chama a API).

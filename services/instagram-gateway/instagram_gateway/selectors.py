@@ -116,3 +116,42 @@ COMPOSER = (
 # tenha saído do campo (COMPOSER): só assim é uma nova mensagem de SAÍDA, não uma antiga nem uma recebida.
 SEND_FAILURE_TEXTS = ("não foi possível enviar", "failed to send", "couldn't send", "não enviada")
 SEND_CONFIRM_TIMEOUT_S = 15.0
+
+# ---- Direct: leitura das conversas (observado em 10/12/2026) -------------------------------------------------------
+# A caixa de entrada dispara PolarisDirectInboxQuery ao abrir e IGDThreadListProfessionalOffMsysPaginationQuery a cada
+# rolagem da lista; também pré-carrega IGDThreadDetailQuery (últimas 20 mensagens) das conversas visíveis, sem abri-las.
+# Solicitações (/direct/requests/): PolarisDirectMessageRequestQuery. Conversa aberta (/direct/t/<thread_key>/):
+# IGDThreadDetailQuery; rolar a conversa para cima dispara IGDMessageListOffMsysQuery (mensagens mais antigas).
+REQUESTS_PATH = "/direct/requests/"
+THREAD_PATH = "/direct/t/{thread_key}/"
+GQL_INBOX = ("PolarisDirectInboxQuery", "IGDThreadListProfessionalOffMsysPaginationQuery")
+GQL_REQUESTS = ("PolarisDirectMessageRequestQuery",)
+GQL_THREAD = ("IGDThreadDetailQuery", "IGDMessageListOffMsysQuery")
+INBOX_RESPONSE_WAIT_S = 10.0
+THREADS_STALL_SCROLLS = 3  # rolagens seguidas sem página nova = fim da lista
+THREAD_OLDER_WAIT_S = 6.0
+THREAD_STALL_SCROLLS = 2
+# Lista de conversas: o maior contêiner rolável com itens clicáveis (não há role=list nem href por conversa).
+THREAD_LIST_SCROLL_JS = """
+() => {
+  const els = [...document.querySelectorAll('div')].filter(e => e.scrollHeight > e.clientHeight + 50 &&
+    /auto|scroll/.test(getComputedStyle(e).overflowY) && e.querySelector('[role=button],a'));
+  if (!els.length) return false;
+  const t = els.sort((a, b) => b.scrollHeight - a.scrollHeight)[0];
+  t.scrollTop = t.scrollHeight;
+  return true;
+}
+"""
+# Mensagens da conversa aberta: cada balão tem um botão "Responda à mensagem de <username>" (pt-BR) / "Reply to
+# message from" (inglês); o contêiner rolável acima dele é a lista. Devolve o centro para rolar com a roda do mouse.
+MESSAGE_PANE_JS = """
+() => {
+  const m = document.querySelector('[aria-label^="Responda à mensagem de"], [aria-label^="Reply to message from"]');
+  let e = m;
+  while (e && !(e.scrollHeight > e.clientHeight + 20 && /auto|scroll/.test(getComputedStyle(e).overflowY))) e = e.parentElement;
+  if (!e) return null;
+  const b = e.getBoundingClientRect();
+  return {x: b.left + b.width / 2, y: b.top + b.height / 2};
+}
+"""
+FIND_THREAD_MAX_PAGES = 12  # sem thread_key, procura a conversa nas primeiras páginas da caixa de entrada

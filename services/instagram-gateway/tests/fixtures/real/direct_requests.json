@@ -1,0 +1,211 @@
+{
+ "data": {
+  "get_slide_mailbox_for_iris_subscription": {
+   "iris_inactive_subscription_uq_seq_id": "1001",
+   "threads_by_folder": {
+    "edges": [
+     {
+      "node": {
+       "as_ig_direct_thread": {
+        "id": "1000000000000312",
+        "last_activity_timestamp_ms": "1762280654465",
+        "folder": "PRIMARY",
+        "thread_subtype": "IG_BUSINESS_ACCOUNT_ONE_TO_ONE",
+        "users": [
+         {
+          "ai_agent_type": null,
+          "id": "1000000313",
+          "friendship_status": {
+           "blocking": false,
+           "is_restricted": false
+          },
+          "supervision_info": null,
+          "interop_messaging_user_fbid": "100000000000314",
+          "full_name": "Pessoa 315",
+          "username": "Pessoa 315",
+          "is_verified": false,
+          "aigm_account_label_info": null,
+          "profile_pic_url": "https://example.invalid/316",
+          "latest_reel_media": null,
+          "latest_besties_reel_media": null,
+          "reel_media_seen_timestamp": null
+         }
+        ],
+        "thread_key": "100000000000314",
+        "thread_fbid": "1000000000000312",
+        "is_group": false,
+        "system_folder": "PENDING",
+        "marked_as_unread": false,
+        "slide_read_receipts": [
+         {
+          "participant_fbid": "10000000000000008",
+          "watermark_timestamp_ms": "1762280654466"
+         }
+        ],
+        "is_pin": false,
+        "thread_label": 0,
+        "input_mode": 0,
+        "viewer_id": "10000000009",
+        "nicknames": [],
+        "thread_id": "100000000000000000000000000000000000317",
+        "slide_messages": {
+         "edges": [
+          {
+           "node": {
+            "sender_fbid": "100000000000314",
+            "timestamp_ms": "1762280654465",
+            "id": "mid.$exemplo318",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 319",
+            "igd_snippet": "texto de exemplo 319",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 319"
+            }
+           },
+           "cursor": "x320"
+          }
+         ],
+         "page_info": {
+          "end_cursor": "x321",
+          "has_next_page": false
+         }
+        },
+        "thread_title": "Pessoa 315",
+        "usersWithoutViewer": [
+         {
+          "is_internal_user": null,
+          "id": "1000000313"
+         }
+        ],
+        "viewer": {
+         "id": "10000000009",
+         "interop_messaging_user_fbid": "10000000000000008",
+         "profile_pic_url": "https://example.invalid/322"
+        },
+        "thread_image_url": null,
+        "messaging_folder_tag": "PENDING",
+        "ig_direct_event": null,
+        "is_muted": false,
+        "takedown_data": null
+       },
+       "id": "1000000000000312",
+       "__typename": "SlideThread"
+      },
+      "cursor": "x323"
+     },
+     {
+      "node": {
+       "as_ig_direct_thread": {
+        "id": "1000000000000324",
+        "last_activity_timestamp_ms": "1761849530751",
+        "folder": "PRIMARY",
+        "thread_subtype": "IG_BUSINESS_ACCOUNT_ONE_TO_ONE",
+        "users": [
+         {
+          "ai_agent_type": null,
+          "id": "1000000325",
+          "friendship_status": {
+           "blocking": false,
+           "is_restricted": false
+          },
+          "supervision_info": null,
+          "interop_messaging_user_fbid": "100000000000326",
+          "full_name": "Pessoa 315",
+          "username": "Pessoa 315",
+          "is_verified": false,
+          "aigm_account_label_info": null,
+          "profile_pic_url": "https://example.invalid/316",
+          "latest_reel_media": null,
+          "latest_besties_reel_media": null,
+          "reel_media_seen_timestamp": null
+         }
+        ],
+        "thread_key": "100000000000326",
+        "thread_fbid": "1000000000000324",
+        "is_group": false,
+        "system_folder": "PENDING",
+        "marked_as_unread": false,
+        "slide_read_receipts": [
+         {
+          "participant_fbid": "10000000000000008",
+          "watermark_timestamp_ms": "1761849530752"
+         }
+        ],
+        "is_pin": false,
+        "thread_label": 0,
+        "input_mode": 0,
+        "viewer_id": "10000000009",
+        "nicknames": [],
+        "thread_id": "100000000000000000000000000000000000327",
+        "slide_messages": {
+         "edges": [
+          {
+           "node": {
+            "sender_fbid": "100000000000326",
+            "timestamp_ms": "1761849530751",
+            "id": "mid.$exemplo328",
+            "__typename": "SlideMessage",
+            "content_type": "MONTAGE_SHARE_XMA",
+            "text_body": "texto de exemplo 329",
+            "igd_snippet": "texto de exemplo 329",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageXMAContent"
+            }
+           },
+           "cursor": "x330"
+          }
+         ],
+         "page_info": {
+          "end_cursor": "x331",
+          "has_next_page": false
+         }
+        },
+        "thread_title": "Pessoa 315",
+        "usersWithoutViewer": [
+         {
+          "is_internal_user": null,
+          "id": "1000000325"
+         }
+        ],
+        "viewer": {
+         "id": "10000000009",
+         "interop_messaging_user_fbid": "10000000000000008",
+         "profile_pic_url": "https://example.invalid/322"
+        },
+        "thread_image_url": null,
+        "messaging_folder_tag": "PENDING",
+        "ig_direct_event": null,
+        "is_muted": false,
+        "takedown_data": null
+       },
+       "id": "1000000000000324",
+       "__typename": "SlideThread"
+      },
+      "cursor": "x332"
+     }
+    ],
+    "page_info": {
+     "end_cursor": "x333",
+     "has_next_page": false
+    }
+   },
+   "id": "10000000000000008"
+  },
+  "spamMailbox": {
+   "threads_by_folder": {
+    "edges": [],
+    "page_info": {
+     "end_cursor": null,
+     "has_next_page": false
+    }
+   },
+   "id": "10000000000000008"
+  }
+ }
+}

@@ -1,9 +1,10 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Direct (falso)</title>
-<style>[hidden]{display:none!important}.res{padding:6px;cursor:pointer}</style></head>
+<style>[hidden]{display:none!important}.res{padding:6px;cursor:pointer}#threads{height:100px;overflow-y:auto}.th{height:40px}</style></head>
 <body>
 <main role="main">
   <h1>Mensagens</h1>
   <svg aria-label="Nova mensagem" id="novo" width="32" height="32" role="img"><rect width="32" height="32" fill="#333"/></svg>
+  <div id="threads"></div>
 </main>
 <!--BLOCK_DIALOG-->
 <div role="dialog" id="dlg" hidden>
@@ -13,6 +14,37 @@
   <div role="button" id="chat" tabindex="0">Conversa</div>
 </div>
 <script>
+  // Como no real: a lista de conversas vem de consultas GraphQL que a PÁGINA faz (abrir e rolar).
+  async function gql(name, variables) {
+    const r = await fetch('/api/graphql', {method: 'POST', headers: {'X-FB-Friendly-Name': name,
+      'Content-Type': 'application/x-www-form-urlencoded'},
+      body: 'fb_api_req_friendly_name=' + name + '&variables=' + encodeURIComponent(JSON.stringify(variables))});
+    try { return await r.json(); } catch (e) { return {}; }
+  }
+  let cursor = null, loadingThreads = false;
+  function render(conn) {
+    for (const e of conn.edges || []) {
+      const t = e.node.as_ig_direct_thread;
+      const row = document.createElement('div'); row.className = 'th'; row.setAttribute('role', 'button');
+      row.textContent = t.users[0].full_name;
+      document.getElementById('threads').appendChild(row);
+    }
+    cursor = conn.page_info.has_next_page ? conn.page_info.end_cursor : null;
+  }
+  gql('PolarisDirectInboxQuery', {}).then(d => {
+    const mb = d.data.get_slide_mailbox_for_iris_subscription;
+    render(mb.threads_by_system_folder_and_ig_inbox_folder);
+    const first = (mb.threads_by_folder.edges[0] || {}).node;
+    if (first) gql('IGDThreadDetailQuery', {thread_key: first.as_ig_direct_thread.thread_key});  // pré-carga
+  });
+  document.getElementById('threads').addEventListener('scroll', async (e) => {
+    const el = e.target;
+    if (loadingThreads || !cursor || el.scrollTop + el.clientHeight < el.scrollHeight - 30) return;
+    loadingThreads = true;
+    const d = await gql('IGDThreadListProfessionalOffMsysPaginationQuery', {cursor});
+    render(d.data.fetch__SlideMailbox.threads_by_system_folder_and_ig_inbox_folder);
+    loadingThreads = false;
+  });
   let selected = null;
   document.getElementById('novo').addEventListener('click', () => { document.getElementById('dlg').hidden = false; });
   document.getElementById('q').addEventListener('input', async (e) => {
