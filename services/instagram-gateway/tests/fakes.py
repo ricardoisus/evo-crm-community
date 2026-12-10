@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from instagram_gateway.port import Follower, ProfileNotFound, SendResult, SessionBlocked, SessionCheck
+from instagram_gateway.port import Follower, FollowersResult, ProfileNotFound, SendResult, SessionBlocked, SessionCheck
 
 
 class FakeBrowser:
@@ -17,6 +17,8 @@ class FakeBrowser:
         self.sent: list[tuple[str, str]] = []  # (username, text) efetivamente "enviados"
         self.send_outcome = "enviado"  # enviado | nao_enviado | incerto | crash_before | crash_after | block_after
         self.gate: asyncio.Event | None = None  # segura o envio (simula ação demorada / timeout da Evo)
+        self.followers_complete = True
+        self.followers_motivo: str | None = None
         self.followers = [Follower("ana.semijoias", "Ana", False, "https://cdn/x.jpg"),
                           Follower("bia", "Bia", True, None)]
         self.profiles: dict[str, dict[str, Any]] = {"ana.semijoias": {"username": "ana.semijoias", "is_private": False,
@@ -33,7 +35,7 @@ class FakeBrowser:
     async def list_followers(self, ds_user_id: str):
         if self.block:
             raise SessionBlocked(self.block)
-        return list(self.followers)
+        return FollowersResult(list(self.followers), self.followers_complete, self.followers_motivo)
 
     async def read_profile(self, username: str):
         if self.block:

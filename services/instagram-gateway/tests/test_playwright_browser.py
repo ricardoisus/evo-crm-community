@@ -77,10 +77,31 @@ async def test_check_session_login_e_checkpoint(pw, site):
 
 
 async def test_followers_paginados(pw, site):
-    followers = await pw.list_followers("111")
+    res = await pw.list_followers("111")
+    assert res.complete is True and res.motivo is None
+    followers = res.items
     assert len(followers) == 60 and len({f.username for f in followers}) == 60
     assert followers[0].username == "seguidor000" and followers[0].is_private is True
     assert len([c for c in site.api_calls if "followers" in c]) == 5  # 12 por rolagem, como o modal real
+
+
+async def test_followers_no_teto_sinaliza_incompleto(pw_settings, site):
+    from dataclasses import replace
+
+    b = PlaywrightBrowser(replace(pw_settings, followers_max=30))
+    try:
+        res = await b.list_followers("111")
+    finally:
+        await b.close()
+    assert res.complete is False and res.motivo == "teto_atingido" and 30 <= len(res.items) < 60
+
+
+async def test_followers_paginacao_interrompida_sinaliza_incompleto(pw, site, monkeypatch):
+    monkeypatch.setattr(S, "FOLLOWERS_RESPONSE_WAIT_S", 1.0)
+    ctx = await pw._context()
+    await ctx.route("**/api/v1/friendships/111/followers/?count=12&max_id=24*", lambda route: route.abort())
+    res = await pw.list_followers("111")
+    assert res.complete is False and res.motivo == "paginacao_interrompida" and len(res.items) == 24
 
 
 @pytest.mark.parametrize("mode,motivo", [("api_checkpoint", "checkpoint"), ("api_feedback", "limite_de_acao"),
@@ -171,6 +192,23 @@ async def test_falha_exibida_e_sem_confirmacao_viram_incerto(pw, site, monkeypat
     assert r.status == "incerto" and r.motivo == "envio_nao_confirmado"
 
 
+async def test_mensagem_igual_ja_no_historico_nao_confirma_envio(pw, site, monkeypatch):
+    """Uma abertura anterior com o mesmo texto já está na conversa: só uma NOVA bolha confirma."""
+    monkeypatch.setattr(S, "SEND_CONFIRM_TIMEOUT_S", 2.0)
+    site.history = ["Oi, Ana!\nPosso te mandar uma ideia?"]
+    site.send_mode = "silent"
+    r = await pw.send_message("ana.semijoias", "Oi, Ana!\nPosso te mandar uma ideia?", _noop)
+    assert r.status == "incerto" and r.motivo == "envio_nao_confirmado"
+
+
+async def test_mensagem_recebida_com_mesmo_texto_nao_confirma_envio(pw, site, monkeypatch):
+    """Exige mensagem de SAÍDA: o texto tem de sair do campo; uma mensagem recebida igual não confirma."""
+    monkeypatch.setattr(S, "SEND_CONFIRM_TIMEOUT_S", 2.0)
+    site.send_mode = "incoming"
+    r = await pw.send_message("ana.semijoias", "Posso te mandar uma ideia?", _noop)
+    assert r.status == "incerto" and r.motivo == "envio_nao_confirmado"
+
+
 async def test_ponta_a_ponta_http_com_navegador_real(pw_settings, site, pw):
     """API completa + Playwright + site falso: status, seguidores, perfil, envio e repetição."""
     store = Store(pw_settings.db_path)
@@ -180,7 +218,7 @@ async def test_ponta_a_ponta_http_com_navegador_real(pw_settings, site, pw):
         st = (await c.get("/status")).json()
         assert st["session"] == "ok" and st["ds_user_id"] == "111"
         f = (await c.get("/followers")).json()
-        assert f["count"] == 60
+        assert f["count"] == 60 and f["complete"] is True
         p = await c.get("/profiles/ana.semijoias")
         assert p.status_code == 200 and p.json()["profile_picture_url"].startswith("data:")
         body = {"username": "oricardohenrique_", "text": "Teste 1\nTeste 2", "idempotency_key": "fase0-1"}

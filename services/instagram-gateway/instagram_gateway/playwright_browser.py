@@ -21,7 +21,10 @@ from .pace import Pacer, typing_plan
 from .port import (
     MOTIVO_LOGIN,
     BrowserUnavailable,
+    INCOMPLETO_PAGINACAO,
+    INCOMPLETO_TETO,
     Follower,
+    FollowersResult,
     ProfileNotFound,
     SendResult,
     SessionBlocked,
@@ -34,15 +37,22 @@ MAX_GRID = 9
 MAX_IMAGE_BYTES = 1_500_000
 GRID_IMAGE_MIN_WIDTH = 480  # menor versão com pelo menos esta largura (data URL leve, ainda legível pela IA)
 
-# Quantos nós de texto (fora do campo de digitação) contêm o trecho. Comparado antes/depois do Enter.
-_COUNT_TEXT_JS = """
-(snippet) => {
+# Estado da conversa para confirmar o envio, comparado antes/depois do Enter: quantos nós de texto FORA do campo de
+# digitação contêm o trecho (histórico + novas bolhas) e se o campo ainda contém o texto. Uma nova mensagem de SAÍDA
+# é: o texto saiu do campo E apareceu um nó a mais com o trecho do que havia antes do Enter. Uma abertura anterior
+# igual já está na contagem de antes; uma mensagem recebida igual não esvazia o nosso campo.
+_SEND_STATE_JS = """
+([snippet, composerSel]) => {
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   let n = 0, node;
   while ((node = w.nextNode())) {
     if ((node.nodeValue || '').includes(snippet) && !(node.parentElement && node.parentElement.closest('[contenteditable="true"]'))) n++;
   }
-  return n;
+  let inComposer = false;
+  for (const c of document.querySelectorAll(composerSel)) {
+    if ((c.innerText || '').includes(snippet)) { inComposer = true; break; }
+  }
+  return {count: n, inComposer};
 }
 """
 
@@ -332,8 +342,11 @@ class PlaywrightBrowser:
         check_payload(response.status, data)
         return data
 
-    async def list_followers(self, ds_user_id: str) -> list[Follower]:
-        """Abre o próprio perfil, clica em "seguidores" e rola o modal; lê as respostas que a página recebe."""
+    async def list_followers(self, ds_user_id: str) -> FollowersResult:
+        """Abre o próprio perfil, clica em "seguidores" e rola o modal; lê as respostas que a página recebe.
+
+        `complete` só é True quando a última página veio (sem next_max_id / has_more false). Teto atingido ou lista
+        que parou de carregar devolvem o que foi lido com complete=False e o motivo: a Evo não conclui a importação."""
         page = await self._work_page()
         pattern = re.compile(S.FOLLOWERS_RESPONSE_RE)
 
@@ -354,6 +367,7 @@ class PlaywrightBrowser:
             seen: set[str] = set()
             done = 0
             stalls = 0
+            complete, motivo = False, None
             while True:
                 if not await self._wait_for(got, done + 1, S.FOLLOWERS_RESPONSE_WAIT_S):
                     await self._detect_page_block(page)
@@ -362,6 +376,7 @@ class PlaywrightBrowser:
                     stalls += 1
                     if stalls >= S.FOLLOWERS_STALL_SCROLLS:
                         log.warning("seguidores: lista parou de carregar após %d páginas", done)
+                        motivo = INCOMPLETO_PAGINACAO
                         break
                     await page.evaluate(_SCROLL_DIALOG_JS, S.DIALOG)
                     continue
@@ -377,7 +392,12 @@ class PlaywrightBrowser:
                         out.append(Follower(username=name, full_name=u.get("full_name") or "",
                                             is_private=bool(u.get("is_private")),
                                             profile_pic_url=u.get("profile_pic_url")))
-                if not data.get("next_max_id") or data.get("has_more") is False or len(out) >= self.settings.followers_max:
+                if not data.get("next_max_id") or data.get("has_more") is False:
+                    complete = True
+                    break
+                if len(out) >= self.settings.followers_max:
+                    log.warning("seguidores: teto de %d atingido com mais páginas disponíveis", self.settings.followers_max)
+                    motivo = INCOMPLETO_TETO
                     break
                 await self.pacer.between_pages()
                 await self._detect_page_block(page)
@@ -387,7 +407,7 @@ class PlaywrightBrowser:
                 await page.keyboard.press("Escape")
             except Exception:  # noqa: BLE001
                 pass
-            return out
+            return FollowersResult(out, complete=complete, motivo=None if complete else motivo)
         finally:
             stop()
 
@@ -510,11 +530,13 @@ class PlaywrightBrowser:
         await self._detect_page_block(page)
 
         snippet = self._snippet(text)
-        before = await page.evaluate(_COUNT_TEXT_JS, snippet)
+        before = await self._send_state(page, snippet)
+        if not before["inComposer"]:
+            raise BrowserUnavailable("texto_nao_digitado")  # antes do gesto de envio: nada saiu
         # Ponto sem volta: a partir daqui um reenvio é proibido (gravado antes do Enter).
         await before_send()
         await page.keyboard.press("Enter")
-        return await self._confirm_sent(page, snippet, before)
+        return await self._confirm_sent(page, snippet, before["count"])
 
     async def _click_result(self, page, username: str) -> bool:
         """Clica no resultado com o username exato. A lista pode se redesenhar durante o clique: tenta de novo."""
@@ -548,7 +570,12 @@ class PlaywrightBrowser:
         lines = [ln.strip() for ln in text.replace("\r", "\n").split("\n") if ln.strip()]
         return lines[-1][:60] if lines else text[:60]
 
+    @staticmethod
+    async def _send_state(page, snippet: str) -> dict[str, Any]:
+        return await page.evaluate(_SEND_STATE_JS, [snippet, ", ".join(S.COMPOSER)])
+
     async def _confirm_sent(self, page, snippet: str, before: int) -> SendResult:
+        """Só confirma uma NOVA mensagem de saída (ver _SEND_STATE_JS); o resto vira incerto, nunca reenvio."""
         deadline = time.monotonic() + S.SEND_CONFIRM_TIMEOUT_S
         while time.monotonic() < deadline:
             await asyncio.sleep(0.5)
@@ -556,7 +583,8 @@ class PlaywrightBrowser:
             body = (await page.locator("body").inner_text()).lower()
             if any(t in body for t in S.SEND_FAILURE_TEXTS):
                 return SendResult(status="incerto", motivo="falha_exibida", thread_id=self._thread_id(page))
-            if await page.evaluate(_COUNT_TEXT_JS, snippet) > before:
+            now = await self._send_state(page, snippet)
+            if now["count"] > before and not now["inComposer"]:
                 return SendResult(status="enviado", thread_id=self._thread_id(page))
         return SendResult(status="incerto", motivo="envio_nao_confirmado", thread_id=self._thread_id(page))
 

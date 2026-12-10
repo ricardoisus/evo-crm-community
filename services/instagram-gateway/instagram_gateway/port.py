@@ -16,10 +16,17 @@ MOTIVO_CHECKPOINT = "checkpoint"
 MOTIVO_LIMITE = "limite_de_acao"
 MOTIVO_CONTA_DIVERGENTE = "conta_divergente"
 MOTIVO_NAO_CONFIRMADA = "sessao_nao_confirmada"
+# Logado, mas a página não mostrou o nome da conta e não há ds_user_id validado antes para comparar.
+MOTIVO_CONTA_NAO_CONFIRMADA = "conta_nao_confirmada"
+
+# Leitura de seguidores incompleta.
+INCOMPLETO_TETO = "teto_atingido"  # IG_GATEWAY_FOLLOWERS_MAX alcançado com mais páginas disponíveis
+INCOMPLETO_PAGINACAO = "paginacao_interrompida"  # a lista parou de carregar antes da última página
 
 # Motivos que a checagem leve do /status pode liberar sozinha quando a página mostra a sessão ok
 # (Ricardo resolveu pela tela remota). Limite de ação só volta por POST /session/confirm.
-AUTO_LIBERAVEIS = {MOTIVO_LOGIN, MOTIVO_CHECKPOINT, MOTIVO_CONTA_DIVERGENTE, MOTIVO_NAO_CONFIRMADA}
+AUTO_LIBERAVEIS = {MOTIVO_LOGIN, MOTIVO_CHECKPOINT, MOTIVO_CONTA_DIVERGENTE, MOTIVO_NAO_CONFIRMADA,
+                   MOTIVO_CONTA_NAO_CONFIRMADA}
 
 
 def session_for(motivo: str) -> SessionState:
@@ -62,6 +69,14 @@ class Follower:
 
 
 @dataclass
+class FollowersResult:
+    """Seguidores lidos. `complete` só é True quando a última página foi lida (sem next_max_id/has_more)."""
+    items: list[Follower]
+    complete: bool = True
+    motivo: str | None = None  # INCOMPLETO_TETO | INCOMPLETO_PAGINACAO quando complete é False
+
+
+@dataclass
 class SendResult:
     status: Literal["enviado", "nao_enviado", "incerto"]
     thread_id: str | None = None
@@ -73,8 +88,8 @@ class BrowserPort(Protocol):
     async def check_session(self) -> SessionCheck:
         """Checagem leve: abre a página inicial e confere login. Levanta SessionBlocked se houver checkpoint."""
 
-    async def list_followers(self, ds_user_id: str) -> list[Follower]:
-        """Lista completa de seguidores da conta logada. Levanta SessionBlocked em checkpoint/limite."""
+    async def list_followers(self, ds_user_id: str) -> FollowersResult:
+        """Seguidores da conta logada, com indicação de leitura completa. Levanta SessionBlocked em checkpoint/limite."""
 
     async def read_profile(self, username: str) -> dict[str, Any]:
         """Perfil no formato do business_discovery + is_private; imagens já como data URL."""

@@ -22,6 +22,7 @@ from .config import Settings
 from .port import (
     AUTO_LIBERAVEIS,
     MOTIVO_CONTA_DIVERGENTE,
+    MOTIVO_CONTA_NAO_CONFIRMADA,
     MOTIVO_LOGIN,
     BrowserPort,
     BrowserUnavailable,
@@ -137,11 +138,14 @@ class Gateway:
         except BrowserUnavailable as e:
             raise ApiError(503, e.code)
         else:
-            if not chk.logged_in:
+            if not chk.logged_in or not chk.ds_user_id:
                 self.store.mark_blocked(MOTIVO_LOGIN)
-            elif chk.username and chk.username.lower() != self.settings.account.lower():
-                log.warning("checagem: conta logada diferente da configurada")
-                self.store.mark_blocked(MOTIVO_CONTA_DIVERGENTE)
+                self._last_check = self.clock()
+                return
+            identity = self._identity(chk.username, chk.ds_user_id)
+            if identity != "ok":
+                log.warning("checagem: identidade da conta %s", identity)
+                self.store.mark_blocked(identity)
             else:
                 row = self.store.session()
                 if row.session == "ok" or force_release or row.motivo in AUTO_LIBERAVEIS:
@@ -149,6 +153,19 @@ class Gateway:
                         log.info("checagem: sessão confirmada, bloqueio anterior=%s liberado", row.motivo)
                     self.store.mark_ok(chk.ds_user_id)
         self._last_check = self.clock()
+
+    def _identity(self, username: str | None, ds_user_id: str) -> str:
+        """'ok' só se a conta aberta for comprovadamente IG_GATEWAY_ACCOUNT: pelo nome mostrado na página, ou (sem
+        nome) pelo ds_user_id igual ao gravado quando o nome foi conferido. Senão, o motivo do bloqueio."""
+        row = self.store.session()
+        known = row.ds_user_id if row.user_id_validated else None
+        if username:
+            if username.lower() != self.settings.account.lower():
+                return MOTIVO_CONTA_DIVERGENTE
+            return "ok"
+        if known is None:
+            return MOTIVO_CONTA_NAO_CONFIRMADA
+        return "ok" if known == ds_user_id else MOTIVO_CONTA_DIVERGENTE
 
     def _fresh(self) -> bool:
         return self._last_check is not None and self.clock() - self._last_check < self.settings.status_cache_seconds
@@ -185,9 +202,15 @@ class Gateway:
             ds_user_id = self.store.session().ds_user_id
             if not ds_user_id:
                 raise ApiError(503, "ds_user_id_desconhecido")
-            items = await self.browser.list_followers(ds_user_id)
-            log.info("seguidores lidos: %d", len(items))
-            return {"count": len(items), "followers": [asdict(f) for f in items], "read_at": now_iso()}
+            res = await self.browser.list_followers(ds_user_id)
+            items = res.items
+            log.info("seguidores lidos: %d (completo=%s%s)", len(items), res.complete,
+                     f", motivo={res.motivo}" if res.motivo else "")
+            body: dict[str, Any] = {"count": len(items), "complete": bool(res.complete),
+                                    "followers": [asdict(f) for f in items], "read_at": now_iso()}
+            if not res.complete:
+                body["motivo"] = res.motivo or "leitura_incompleta"
+            return body
 
         return await self.guarded(run)
 

@@ -112,6 +112,7 @@ COMPOSER = (
     'div[role="textbox"][contenteditable="true"]',
 )
 # Confirmação do envio: conta os nós de texto com o trecho final da mensagem fora do campo de digitação, antes e
-# depois do Enter (a conversa real não usa role=row/gridcell; os balões são divs sem papel).
+# depois do Enter (a conversa real não usa role=row/gridcell; os balões são divs sem papel), e exige que o texto
+# tenha saído do campo (COMPOSER): só assim é uma nova mensagem de SAÍDA, não uma antiga nem uma recebida.
 SEND_FAILURE_TEXTS = ("não foi possível enviar", "failed to send", "couldn't send", "não enviada")
 SEND_CONFIRM_TIMEOUT_S = 15.0

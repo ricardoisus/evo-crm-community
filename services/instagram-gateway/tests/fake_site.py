@@ -41,7 +41,8 @@ class FakeInstagram:
         # ok | login | checkpoint | limit_dialog | nav_429 | api_checkpoint | api_feedback | api_429
         # (api_* valem para as chamadas que a própria página faz)
         self.mode = "ok"
-        self.send_mode = "ok"  # ok | fail | silent
+        self.send_mode = "ok"  # ok | fail | silent | incoming (campo não esvazia; chega mensagem recebida igual)
+        self.history: list[str] = []  # mensagens já existentes na conversa
         self.account = "incon.vendas"
         self.followers = [{"username": f"seguidor{i:03d}", "full_name": f"Seguidor {i}", "is_private": i % 3 == 0,
                            "profile_pic_url": f"/img/s{i}.jpg"} for i in range(followers)]
@@ -123,7 +124,10 @@ class FakeInstagram:
                              if site.mode == "limit_dialog" else "")
                     return self._page("inbox.html", {"<!--BLOCK_DIALOG-->": block})
                 if path.startswith("/direct/t/"):
-                    return self._page("thread.html")
+                    import html as _html
+                    rows = "".join(f'<div class="msg">{_html.escape(t).replace(chr(10), "<br>")}</div>'
+                                   for t in site.history)
+                    return self._page("thread.html", {"<!--HISTORY-->": rows})
                 name = path.strip("/").split("/")[0]
                 if name == "naoexiste":
                     return self._page("notfound.html")
@@ -141,7 +145,7 @@ class FakeInstagram:
                 if self.path == "/__sent":
                     n = int(self.headers.get("Content-Length") or 0)
                     text = self.rfile.read(n).decode("utf-8")
-                    if site.send_mode != "fail":
+                    if site.send_mode not in ("fail", "incoming"):
                         site.sent.append(text)
                     return self._send(200, site.send_mode.encode(), "text/plain")
                 self._send(404, b"")

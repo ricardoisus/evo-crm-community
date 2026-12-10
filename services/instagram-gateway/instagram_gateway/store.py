@@ -22,7 +22,8 @@ CREATE TABLE IF NOT EXISTS session_state (
   motivo TEXT,
   ds_user_id TEXT,
   checked_at TEXT,
-  blocked_at TEXT
+  blocked_at TEXT,
+  user_id_validated INTEGER NOT NULL DEFAULT 0  -- 1: ds_user_id gravado quando o nome da conta foi conferido
 );
 CREATE TABLE IF NOT EXISTS messages (
   idempotency_key TEXT PRIMARY KEY,
@@ -51,6 +52,7 @@ class SessionRow:
     ds_user_id: str | None
     checked_at: str | None
     blocked_at: str | None
+    user_id_validated: bool = False
 
 
 @dataclass
@@ -73,6 +75,15 @@ class Store:
         self._lock = threading.Lock()
         with self._lock:
             self._db.executescript(SCHEMA)
+            cols = {r[1] for r in self._db.execute("PRAGMA table_info(session_state)")}
+            if "user_id_validated" not in cols:
+                # Banco de versão anterior: o ds_user_id gravado nunca foi conferido contra o nome da conta.
+                # Volta a exigir uma checagem que confirme a identidade antes de qualquer ação.
+                self._db.execute("ALTER TABLE session_state ADD COLUMN user_id_validated INTEGER NOT NULL DEFAULT 0")
+                self._db.execute(
+                    "UPDATE session_state SET session = ?, motivo = ?, ds_user_id = NULL WHERE id = 1",
+                    (session_for(MOTIVO_NAO_CONFIRMADA), MOTIVO_NAO_CONFIRMADA),
+                )
             self._db.execute(
                 "INSERT OR IGNORE INTO session_state (id, session, motivo) VALUES (1, ?, ?)",
                 (session_for(MOTIVO_NAO_CONFIRMADA), MOTIVO_NAO_CONFIRMADA),
@@ -82,15 +93,19 @@ class Store:
     def session(self) -> SessionRow:
         with self._lock:
             row = self._db.execute(
-                "SELECT session, motivo, ds_user_id, checked_at, blocked_at FROM session_state WHERE id = 1"
+                "SELECT session, motivo, ds_user_id, checked_at, blocked_at, user_id_validated FROM session_state "
+                "WHERE id = 1"
             ).fetchone()
-        return SessionRow(*row)
+        return SessionRow(*row[:5], user_id_validated=bool(row[5]))
 
-    def mark_ok(self, ds_user_id: str | None) -> None:
+    def mark_ok(self, ds_user_id: str) -> None:
+        """Só depois de conferir a identidade: nome == IG_GATEWAY_ACCOUNT, ou ds_user_id igual ao já validado."""
+        if not ds_user_id:
+            raise ValueError("mark_ok exige o ds_user_id conferido")
         with self._lock:
             self._db.execute(
                 "UPDATE session_state SET session = 'ok', motivo = NULL, blocked_at = NULL, checked_at = ?, "
-                "ds_user_id = COALESCE(?, ds_user_id) WHERE id = 1",
+                "ds_user_id = ?, user_id_validated = 1 WHERE id = 1",
                 (now_iso(), ds_user_id),
             )
 

@@ -35,13 +35,21 @@ inclusive inexistente, responde `401 {"erro":"nao_autorizado"}`. Não há `/docs
 | 422 | `requisicao_invalida` (+ `campos: [...]`) | corpo/username inválido; nunca ecoa o corpo | bug do chamador |
 | 422 | `idempotency_key_reutilizada` | mesma chave com outro `username` ou outro texto | bug do chamador |
 | 423 | `sessao_bloqueada` (+ `session`, `motivo`) | sessão não ok (ver abaixo) | pausar aberturas pelo navegador, notificar, mostrar "Entrar na conta" |
-| 503 | `navegador_indisponivel`, `navegacao_falhou`, `api_falhou`, `api_http_<n>`, `ds_user_id_desconhecido`, `seguidores_indisponiveis` | falha técnica | tentar no próximo ciclo |
+| 503 | `navegador_indisponivel`, `navegacao_falhou`, `api_falhou`, `api_http_<n>`, `ds_user_id_desconhecido`, `seguidores_indisponiveis`, `link_seguidores_ausente`, `modal_seguidores_ausente` | falha técnica | tentar no próximo ciclo |
 | 500 | `erro_interno` | inesperado | tentar no próximo ciclo |
 | — | (conexão recusada/timeout/530 do Cloudflare) | homelab suspenso 01–05 h ou fora | estado normal, **não** pausa o Social Selling |
 
 `motivo` de bloqueio: `sessao_nao_confirmada` (instalação nova, antes do 1º `/status`), `login_necessario`,
 `checkpoint` ("confirme que é você", desafio, suspensão), `limite_de_acao` ("tente novamente mais tarde",
-feedback_required, HTTP 429), `conta_divergente` (navegador logado em outra conta que não `IG_GATEWAY_ACCOUNT`).
+feedback_required, HTTP 429), `conta_divergente` (navegador logado em outra conta que não `IG_GATEWAY_ACCOUNT`,
+pelo nome ou por `ds_user_id` diferente do validado), `conta_nao_confirmada` (logado, mas a página não mostrou o
+nome da conta e não há `ds_user_id` validado antes para comparar).
+
+**Identidade da conta.** A sessão só fica `ok` (inclusive por `POST /session/confirm`) quando a conta aberta é
+comprovadamente `IG_GATEWAY_ACCOUNT`: o nome mostrado na página é igual ao configurado — o `ds_user_id` dessa checagem
+fica gravado como **validado** — ou, se o nome não aparecer, o `ds_user_id` do cookie é igual ao validado antes. Sem
+nome e sem `ds_user_id` validado → `conta_nao_confirmada`; `ds_user_id` diferente → `conta_divergente`. Um banco de
+versão anterior (sem a coluna de validação) volta a `sessao_nao_confirmada` até a próxima checagem confirmar o nome.
 
 ### `GET /status`
 Estado da sessão. Faz no máximo 1 checagem leve (abre a página inicial) a cada `IG_GATEWAY_STATUS_CACHE_SECONDS`
@@ -56,20 +64,28 @@ Estado da sessão. Faz no máximo 1 checagem leve (abre a página inicial) a cad
 `session`: `ok` | `login_necessario` | `bloqueada`. `motivo` e `blocked_at` só aparecem fora de `ok`.
 
 **Saída do bloqueio** (persistente em SQLite, sobrevive a reinício): depois que Ricardo resolve pela tela remota,
-a próxima checagem do `/status` com a página ok libera sozinha `login_necessario`, `checkpoint`,
-`conta_divergente` e `sessao_nao_confirmada`. `limite_de_acao` **só** sai por `POST /session/confirm`.
+a próxima checagem do `/status` com a página ok **e a identidade confirmada** libera sozinha `login_necessario`,
+`checkpoint`, `conta_divergente`, `conta_nao_confirmada` e `sessao_nao_confirmada`. `limite_de_acao` **só** sai por `POST /session/confirm`.
 
 ### `POST /session/confirm` (rota extra, sem corpo)
-Força a checagem agora (ignora o cache) e libera qualquer motivo se a página estiver ok. Resposta = `/status`.
+Força a checagem agora (ignora o cache) e libera qualquer motivo se a página estiver ok e a identidade da conta
+for confirmada (regra acima). Resposta = `/status`.
 `409 ocupado` se houver ação em curso. Para o botão "Já resolvi, retomar" na tela da Evo.
 
 ### `GET /followers`
-Lista completa da conta logada (endpoint interno da página logada, paginado de 25 em 25 com pausas de 2–5 s;
-teto `IG_GATEWAY_FOLLOWERS_MAX`). Usernames em minúsculas, sem duplicatas.
+Seguidores da conta logada (a página busca de 12 em 12 ao rolar o modal, com pausas de 2–5 s; teto
+`IG_GATEWAY_FOLLOWERS_MAX`). Usernames em minúsculas, sem duplicatas.
+
+`complete: true` só quando a última página foi lida (sem `next_max_id`). Se o teto for atingido com mais páginas
+disponíveis (`motivo: "teto_atingido"`) ou a lista parar de carregar antes do fim (`motivo:
+"paginacao_interrompida"`), a resposta traz o que foi lido com `complete: false` e `motivo`. **A Evo só conclui a
+importação inicial (e só trata ausentes como "não seguem mais") quando `complete` for `true`**; numa leitura parcial
+ela pode guardar os seguidores lidos, mas não marca a leitura como completa.
 ```json
-{"count": 136, "read_at": "2026-12-10T15:00:00Z",
+{"count": 136, "complete": true, "read_at": "2026-12-10T15:00:00Z",
  "followers": [{"username": "ana.semijoias", "full_name": "Ana", "is_private": false,
                 "profile_pic_url": "https://scontent...jpg"}]}
+{"count": 5000, "complete": false, "motivo": "teto_atingido", "read_at": "...", "followers": [...]}
 ```
 `profile_pic_url` é a URL da CDN (expira); o perfil completo traz a foto como data URL.
 
@@ -97,7 +113,9 @@ Mesmo formato do `business_discovery` lido hoje por `SocialSelling::ProfileFetch
 ```
 `username` 1–30 de `[A-Za-z0-9._]` (`@` aceito); `text` 1–1000 caracteres (quebras de linha viram Shift+Enter);
 `idempotency_key` 1–128. Abre o Direct → "Nova mensagem" → busca o username **exato** → "Bate-papo" → digita
-caractere a caractere → Enter → confere a mensagem na conversa.
+caractere a caractere → Enter → confere a mensagem na conversa: só confirma `enviado` uma **nova** mensagem de
+saída — o texto saiu do campo de digitação e há um nó a mais com o fim da mensagem do que no histórico anterior ao
+Enter. Uma abertura anterior igual ou uma mensagem recebida igual não confirma (vira `incerto`).
 
 Resposta `200` (cabeçalho `Idempotent-Replayed: true|false`):
 ```json
@@ -109,7 +127,7 @@ Resposta `200` (cabeçalho `Idempotent-Replayed: true|false`):
 |---|---|---|---|
 | `enviado` | — | mensagem vista na conversa | devolve a mesma resposta, não reenvia |
 | `incerto` | `envio_nao_confirmado`, `falha_exibida`, `bloqueio_apos_envio`, `interrompido` | apertou Enter e não confirmou (ou caiu depois do Enter) | devolve a mesma resposta, **nunca** reenvia. A Evo trata como enviado e sinaliza conferência manual |
-| `nao_enviado` | `usuario_nao_encontrado`, `erro_navegador`, `navegador_indisponivel`, `navegacao_falhou`, `botao_nova_mensagem_ausente`, `busca_ausente`, `botao_conversar_ausente`, `campo_mensagem_ausente` | falhou **antes** do Enter; nada saiu | nova tentativa real é permitida (a chave não fica presa) |
+| `nao_enviado` | `usuario_nao_encontrado`, `erro_navegador`, `navegador_indisponivel`, `navegacao_falhou`, `botao_nova_mensagem_ausente`, `busca_ausente`, `botao_conversar_ausente`, `campo_mensagem_ausente`, `texto_nao_digitado` | falhou **antes** do Enter; nada saiu | nova tentativa real é permitida (a chave não fica presa) |
 
 Outros retornos: `409 ocupado` (inclusive repetição enquanto o envio original ainda roda: tente de novo depois),
 `423 sessao_bloqueada` (bloqueio detectado antes do Enter; nada saiu), `422`. Uma repetição de chave já
@@ -214,7 +232,8 @@ Agora ele navega e clica como uma pessoa e lê as respostas de rede que a própr
   1/2/8, `image_versions2.candidates`). O número de posts vem do texto do cabeçalho.
 - **Direct:** ícone `svg[aria-label="Nova mensagem"]` → `input[name="queryBox"]` → resultado com o username exato
   → botão "Conversa" → campo `div[role="textbox"][aria-placeholder="Mensagem..."]`. Envio confirmado quando
-  cresce o número de nós de texto com o fim da mensagem fora do campo (a conversa não usa `role=row`).
+  cresce o número de nós de texto com o fim da mensagem fora do campo **e** o texto saiu do campo (a conversa não
+  usa `role=row`).
 
 Formatos reais (só estrutura, valores fictícios) em `tests/fixtures/real/`; o site falso dos testes se comporta
 como a página real (é ela que chama a API).

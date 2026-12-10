@@ -177,3 +177,75 @@ async def test_logs_sem_texto_nem_token_nem_username_de_perfil(ready, caplog):
     joined = "\n".join(r.getMessage() for r in caplog.records if not r.name.startswith("httpx"))  # httpx = cliente de teste
     assert "MENSAGEM-SIGILOSA" not in joined and TOKEN not in joined and "ana.semijoias" not in joined
     assert "/profiles/{username}" in joined
+
+
+# ---- identidade da conta antes de liberar (revisão PR #50) ----------------------------------------------------------
+async def test_sem_username_na_primeira_checagem_nao_libera(client, browser):
+    browser.username = None  # a página não mostrou o nome da conta
+    body = (await client.get("/status")).json()
+    assert body["session"] != "ok" and body["motivo"] == "conta_nao_confirmada"
+    r = await client.post("/session/confirm")  # "Já resolvi, retomar" também não libera sem identidade
+    assert r.json()["session"] != "ok" and r.json()["motivo"] == "conta_nao_confirmada"
+    assert (await client.get("/followers")).status_code == 423
+
+
+async def test_sem_username_libera_so_com_ds_user_id_validado_antes(ready, browser, clock):
+    browser.block = "checkpoint"
+    assert (await ready.get("/followers")).status_code == 423
+    browser.block = None
+    browser.username = None
+    clock.now += 301
+    assert (await ready.get("/status")).json()["session"] == "ok"  # mesmo ds_user_id validado pelo nome antes
+    browser.block = "checkpoint"
+    assert (await ready.get("/followers")).status_code == 423
+    browser.block = None
+    browser.ds_user_id = "999"  # outra conta aberta e o nome não aparece
+    r = await ready.post("/session/confirm")
+    assert r.json()["session"] == "bloqueada" and r.json()["motivo"] == "conta_divergente"
+    assert (await ready.get("/followers")).status_code == 423
+
+
+async def test_conta_divergente_nao_libera_pelo_confirm(ready, browser):
+    browser.username = "outra.conta"
+    browser.ds_user_id = "999"
+    r = await ready.post("/session/confirm")
+    assert r.json()["session"] == "bloqueada" and r.json()["motivo"] == "conta_divergente"
+
+
+async def test_sessao_ok_antiga_sem_identidade_validada_e_rechecada(settings, browser, clock):
+    """Banco de versão anterior: session ok com ds_user_id nunca validado pelo nome → volta a exigir checagem."""
+    import sqlite3
+
+    from instagram_gateway.app import create_app
+    from instagram_gateway.store import Store
+
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(settings.db_path)
+    db.executescript("""
+      CREATE TABLE session_state (id INTEGER PRIMARY KEY CHECK (id = 1), session TEXT NOT NULL, motivo TEXT,
+        ds_user_id TEXT, checked_at TEXT, blocked_at TEXT);
+      INSERT INTO session_state (id, session, ds_user_id) VALUES (1, 'ok', '999');
+    """)
+    db.commit()
+    db.close()
+    st = Store(settings.db_path)
+    assert st.session().session != "ok"
+    app2 = create_app(settings, browser, st, clock=clock)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app2), base_url="http://gw", headers=AUTH) as c:
+        assert (await c.get("/followers")).status_code == 423
+        body = (await c.get("/status")).json()
+        assert body["session"] == "ok" and body["ds_user_id"] == "111"
+    st.close()
+
+
+# ---- leitura de seguidores incompleta (revisão PR #50) --------------------------------------------------------------
+async def test_followers_completo_por_padrao(ready):
+    body = (await ready.get("/followers")).json()
+    assert body["complete"] is True and "motivo" not in body
+
+
+async def test_followers_incompleto_sinalizado(ready, browser):
+    browser.followers_complete = False
+    browser.followers_motivo = "teto_atingido"
+    body = (await ready.get("/followers")).json()
+    assert body["complete"] is False and body["motivo"] == "teto_atingido" and body["count"] == 2
