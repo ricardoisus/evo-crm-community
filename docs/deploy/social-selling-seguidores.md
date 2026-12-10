@@ -5,8 +5,8 @@ Gateway: `services/instagram-gateway/` (homelab, `ig-gateway.agenciavetorial.com
 
 ## Imagens em produção (Swarm Hetzner, Portainer)
 
-> Atualizado em 10/12/2026, ~13:30 BRT: CRM em `vetorial-a5ee641` (mosaico das imagens da triagem). Ver a seção
-> "Mosaico das imagens da triagem" no fim. A tabela abaixo é o estado da virada inicial.
+> Atualizado em 10/12/2026, ~16:20 BRT: CRM em `vetorial-546b7c9` (etapa 11: trava no envio em partes e novas
+> tentativas do lead). Ver a última seção. A tabela abaixo é o estado da virada inicial.
 
 | Stack | Imagem nova | Anterior (rollback) |
 |---|---|---|
@@ -148,7 +148,7 @@ PR evo-ai-crm-community#90 (merge `a1c028f8`).
   agente). O agente chama `enviar_lead` assim que recebe o WhatsApp e pede o e-mail. Sem e-mail em **5 min**, o lead vai
   ao n8n assim mesmo (`SocialSelling::LeadJob` agendado + vigia `LeadWatchJob`, sem depender de mensagem nova). Com
   e-mail (pela ferramenta ou escrito na conversa), vai na hora. Falha de rede: novas tentativas em 1 e 3 min; depois,
-  nota privada "NÃO chegou ao time comercial" e a IA continua ligada.
+  nota privada "NÃO chegou ao time comercial" e a IA continua ligada. (Substituído na etapa 11: ver a última seção.)
 - **Envio**: `segmento` + `nota` estruturada ("Origem: Instagram Social Selling (@user)" garantida na 1ª linha) ao
   fluxo `xsiNL024qAbZmSei` do n8n da Incon (mesmo caminho do formulário /social, Form2026_020).
 - **Depois do envio**: card do funil Social Selling em **Ganho**, IA desligada (etiqueta `ia-desativada` + nota privada
@@ -195,3 +195,53 @@ PR evo-ai-crm-community#90 (merge `a1c028f8`).
   (processor → n8n).
 - Correção sugerida (precisa de aprovação, é mudança no host): `iptables -t mangle -A FORWARD -p tcp --tcp-flags
   SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu` nos nós, ou MTU 1450 coerente nas redes do Docker.
+
+## Trava no envio em partes e novas tentativas do lead (10/12/2026, ~16:20 BRT, etapa 11)
+
+PR evo-ai-crm-community#91 (merge `546b7c9e`).
+
+| Stack | Imagem nova | Anterior (rollback) |
+|---|---|---|
+| `02_evo_crm` (77) e `03_evo_crm_sidekiq` (78) | `ghcr.io/ricardoisus/evo-ai-crm-community:vetorial-546b7c9@sha256:e9aacade5448dc0bcfea5f2865cd0276184ba23f3cf94528c5c20c6f36cb7391` | `vetorial-a1c028f@sha256:318f2eb3999361fcce1ed98e24ecd611f61e4a1f978a5f8ee3a51c86893575de` |
+
+- Só a imagem mudou. Envs, migrações, tela, n8n e agente ficaram iguais.
+- Backup: `manager01:/root/evo_crm/backups/social-selling-trava-20261210/<stack>-a1c028f-antes.yml`. Rollback: PUT da
+  stack com esse arquivo (netns do Portainer, `PullImage:true`).
+
+### Trava do envio em partes (`AgentBots::PacedReplyJob`)
+- Problema: no teste da etapa 10, uma parte saiu duas vezes no Direct. Duas execuções da mesma parte viam "não enviada"
+  durante o "digitando" e as duas criavam a mensagem.
+- Agora cada parte pega uma trava no Redis antes do "digitando": `agent_bots:paced_reply:<conversa>:<chave>:<índice>`,
+  SET NX com prazo de 120 s. Depois confere de novo, já com a trava, se a parte saiu (`content_attributes.paced_reply_key`).
+- Uma execução concorrente não envia. Ela volta à fila em 30 s só para conferir e envia apenas se a primeira caiu sem
+  criar a mensagem. A trava é solta em `ensure`.
+- A busca de "já enviado" exige aspas depois do índice, para `k:1` não casar com `k:10`.
+
+### Novas tentativas do lead ao n8n (`SocialSelling::LeadWebhook` / `LeadHandoff`)
+- Calendário: o lead e a atualização tardia do e-mail tentam de novo em 1, 2, 4, 8 e 15 min, ou seja, 6 tentativas em
+  cerca de 30 min. A vigia de 1 min também dispara a tentativa vencida, se o job se perder.
+- Só depois de esgotar entra a nota privada "NÃO chegou ao time comercial (erro …, depois de 6 tentativas em 30 min)".
+  A IA continua ligada.
+- **Sem lead duplicado.** O fluxo `xsiNL024qAbZmSei` não deduplica (nem pelo `conversation_id`), então a repetição só
+  acontece quando é certo que a requisição não saiu. O envio usa Net::HTTP em duas fases:
+  - Falha em `start` (abrir a conexão ou o TLS, que é o travamento visto no Swarm, `open_timeout` de 15 s) ou resposta
+    429/502/503 (recusado antes de processar): **repete**.
+  - Falha depois de a requisição sair (`ReadTimeout`, conexão caída, 500/504): **não repete**. O estado fica
+    `erro` com `uncertain: true`, e a nota pede: "pode ter chegado. Confira na Clint antes de enviar à mão."
+  - Leitura em 40 s, acima dos 30 s que o n8n espera pelo webhook do /social.
+- Gravar o e-mail no contato é idempotente, então a atualização tardia repete em qualquer falha. As exceções são as
+  definitivas (`dados_invalidos`, `varios_contatos`).
+- Para também repetir os casos incertos, seria preciso deduplicar no n8n (por exemplo, pelo `conversation_id` nos dados
+  estáticos do fluxo, antes de "Gerar lead"). Isso não foi feito.
+
+### Validação (10/12, sem clientes)
+- Specs `spec/services/social_selling` + `spec/services/agent_bots`: 181 exemplos, 0 falhas. Os specs novos da
+  concorrência, da falha no meio e de `k:1`/`k:10` falhavam antes da correção.
+- Produção, dentro do container do Sidekiq, 5 chamadas ao webhook com `teste: true` (o n8n não envia à Clint):
+  - 1ª: `http_200`.
+  - 4 seguintes: `open_timeout` em 15 s, classificadas como `retryable` (TLS travado). Prova de que o caso real cai
+    no caminho que repete.
+- Duas execuções simultâneas da mesma parte na conversa de teste `oricardohenrique_`: 1 mensagem criada, entregue uma
+  vez no Direct.
+- `auto_approach=false` mantido. Nenhuma DM a clientes. `/health/live` 200, `UpdateStatus` completed nas duas stacks.
+
