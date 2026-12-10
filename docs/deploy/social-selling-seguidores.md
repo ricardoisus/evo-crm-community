@@ -125,3 +125,73 @@ evo-ai-frontend-community#46 (`a9825e8`).
   - A conversa dela recebeu as 4 mensagens anteriores do Direct (01/12 e 04/12), antes da resposta de 10/12. Elas
     também estão na sessão do agente: tabela `events`, ordem por timestamp.
   - Nenhuma DM saiu. `auto_approach=false` mantido. Nenhum sinal de restrição no Instagram.
+
+## Cadastro do lead pelo agente e ritmo humano (10/12/2026, ~15:30 BRT, etapa 10)
+
+PR evo-ai-crm-community#90 (merge `a1c028f8`).
+
+| Stack | Imagem nova | Anterior (rollback) |
+|---|---|---|
+| `02_evo_crm` (77) e `03_evo_crm_sidekiq` (78) | `ghcr.io/ricardoisus/evo-ai-crm-community:vetorial-a1c028f@sha256:318f2eb3999361fcce1ed98e24ecd611f61e4a1f978a5f8ee3a51c86893575de` | `vetorial-efa2631@sha256:3c9ba414555e9da6c668509c3c774b83fa1342b19de393d19ca20b1bd7ed8c50` |
+
+- Tela sem mudança (`vetorial-a9825e8`).
+- Migração `20261210220000_add_reply_pacing_to_agent_bot_inboxes` (`agent_bot_inboxes.reply_pacing`, padrão `{}`).
+- Envs novas no web e no sidekiq, logo depois de `SOCIAL_SELLING_GATEWAY_TOKEN`: `SOCIAL_SELLING_LEAD_WEBHOOK_URL` e
+  `SOCIAL_SELLING_LEAD_WEBHOOK_TOKEN` (= `N8N_LEAD_SOCIAL_URL`/`_TOKEN` de `credenciais/Incon/n8n-lead-social.env`).
+- Cron novo: `social_selling_lead_watch_job` (a cada minuto, fila `scheduled_jobs`).
+- Backup: `manager01:/root/evo_crm/backups/social-selling-lead-ritmo-20261210/<stack>-efa2631-antes.yml`.
+  Rollback: PUT da stack com esse arquivo (netns do Portainer, `PullImage:true`). A coluna nova não atrapalha a imagem
+  anterior; a ferramenta `enviar_lead` nova passaria a dar 404, então volte também a ferramenta (abaixo).
+
+### Como funciona
+- **Cadastro** (`SocialSelling::LeadHandoff`, rota `POST /public/api/v1/agent_bots/social_lead`, `X-API-Key` do
+  agente). O agente chama `enviar_lead` assim que recebe o WhatsApp e pede o e-mail. Sem e-mail em **5 min**, o lead vai
+  ao n8n assim mesmo (`SocialSelling::LeadJob` agendado + vigia `LeadWatchJob`, sem depender de mensagem nova). Com
+  e-mail (pela ferramenta ou escrito na conversa), vai na hora. Falha de rede: novas tentativas em 1 e 3 min; depois,
+  nota privada "NÃO chegou ao time comercial" e a IA continua ligada.
+- **Envio**: `segmento` + `nota` estruturada ("Origem: Instagram Social Selling (@user)" garantida na 1ª linha) ao
+  fluxo `xsiNL024qAbZmSei` do n8n da Incon (mesmo caminho do formulário /social, Form2026_020).
+- **Depois do envio**: card do funil Social Selling em **Ganho**, IA desligada (etiqueta `ia-desativada` + nota privada
+  com o que foi enviado) logo após a despedida do agente ou em até 3 min.
+- **E-mail tardio** (até 7 dias): lido da conversa, `acao: atualizar_email` ao mesmo webhook; o n8n acha o contato na
+  Clint pelo telefone (`GET /v1/contacts?phone=`) e grava o e-mail (`POST /v1/contacts/{id}`). Sem lead novo.
+- **Contas de teste**: `social_selling_settings.config.lead_test_usernames` (hoje `["oricardohenrique_"]`) mandam
+  `teste: true`; o n8n responde sem gravar nada na Clint/SDR, e as notas saem com `[TESTE]`.
+- **Ritmo humano** (`AgentBots::ReplyPacing` + `AgentBots::PacedReplyJob`, ligado só na caixa inconvendas por
+  `agent_bot_inboxes.reply_pacing`): o postback do Bot Runtime quebra a resposta nas linhas `---` do agente (máx. 3
+  partes, nunca no meio de frase) e entrega cada parte com `sender_action: typing_on` no Instagram e digitação de
+  1500 car/min (mín. 2 s; teto 6 s na 1ª parte, 12 s nas seguintes). Para se alguém da equipe responder no meio.
+- **Agrupamento** das mensagens quebradas da pessoa: debounce do Bot Runtime, `message_wait_time` do agente 5 → 20 s
+  (reinicia a cada mensagem nova).
+- **Meta**: há `typing_on`/`typing_off`/`mark_seen` para enviar; **não há** webhook de "digitando"/"gravando áudio"
+  da pessoa (campos do Instagram Login: messages, message_echoes, message_reactions, messaging_handover,
+  messaging_optins, messaging_postbacks, messaging_referral, messaging_seen, standby).
+
+### n8n da Incon (`xsiNL024qAbZmSei`)
+- Antes: versão `310a243d-d8c0-4857-90a8-0adfe8a02726` (cópia JSON fora do repositório, tem token).
+- Depois: `15e16419-e7d0-45b8-9f6b-d8fc83ea2fff` (`versionId == activeVersionId`). Ramo novo "É atualização de
+  e-mail?" antes do mapeamento do formulário; credencial nova `Clint API (Incon) - api-token` (httpHeaderAuth).
+- Rollback: restaurar a versão `310a243d…` no histórico do fluxo (ou PUT da cópia) e publicar.
+
+### Agente (core-service)
+- Prompt v4 e ferramenta nova: `Incon/implementacao/instagram/prompt-agente-instagram-v4.md` (antes/depois e rollback).
+- `message_wait_time` 5 → 20. `auto_approach=false` mantido.
+
+### Validação (10/12, conta de teste `oricardohenrique_`)
+- Ferramenta → `aguardando_email` às 15:34; sem e-mail, enviado ao n8n às 15:40 com `teste: true` (Form2026_020,
+  segmento Semijoias, nota com Origem). Card em Ganho, etiqueta `ia-desativada` e nota `[TESTE]`. Depois a conversa de
+  teste voltou ao estado anterior.
+- Ritmo: 2 partes entregues no Direct da conta de teste com `typing_on` aceito pela Meta (200), 2 s cada.
+- n8n: lead de teste (não envia), `atualizar_email` em teste (acha o contato de teste da Clint, não grava),
+  telefone inexistente (404 `contato_nao_encontrado`), dados inválidos (422) e uma gravação real sem mudança (mesmo
+  e-mail no contato de teste).
+
+### ARMADILHA aberta: TLS dos containers do Swarm para `n8n.incondigital.com.br`
+- De dentro dos containers (CRM no worker01/worker03, processor no worker02) o TCP conecta, mas o handshake TLS com
+  `153.52.255.56` trava na maioria das tentativas (`Net::OpenTimeout`). Do host dos mesmos nós, `curl` funciona 8/8.
+- Provável causa: MTU. `docker_gwbridge` tem MTU 1450 e a interface do container 1500; o container anuncia MSS 1460,
+  e os pacotes grandes do certificado não passam (o servidor não reage ao PMTUD). Graph/Clint não sofrem.
+- No teste, a 1ª tentativa caiu por isso e a nova tentativa de 1 min passou. Afeta também a ferramenta antiga
+  (processor → n8n).
+- Correção sugerida (precisa de aprovação, é mudança no host): `iptables -t mangle -A FORWARD -p tcp --tcp-flags
+  SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu` nos nós, ou MTU 1450 coerente nas redes do Docker.
