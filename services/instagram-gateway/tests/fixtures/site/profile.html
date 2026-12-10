@@ -1,2 +1,44 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Perfil (falso)</title></head>
-<body><main role="main"><h2>perfil</h2></main></body></html>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Perfil (falso)</title>
+<style>[hidden]{display:none!important}#lista{height:200px;overflow-y:auto}.row{height:40px}</style></head>
+<body>
+<!-- Como no real (fase 0): os dados vêm de chamadas que a PÁGINA faz; o link "seguidores" é <a role="link" href="#">. -->
+<main role="main">
+  <header><section><div><span>__POSTS__ posts</span>
+    <a role="link" href="#" tabindex="0" id="seg"><span>__FOLLOWERS__ seguidores</span></a>
+    <span>5 seguindo</span></div></section></header>
+</main>
+<div role="dialog" id="dlg" hidden><h2>Seguidores</h2><input placeholder="Pesquisar"><div id="lista"></div></div>
+<script>
+  const OWN = __OWN__;
+  const username = location.pathname.split('/').filter(Boolean)[0];
+  const hdrs = {'X-IG-App-ID': '936619743392459', 'X-Requested-With': 'XMLHttpRequest', 'X-ASBD-ID': '1'};
+  async function gql(name, variables) {
+    return fetch('/api/graphql', {method: 'POST', headers: {'X-FB-Friendly-Name': name,
+      'Content-Type': 'application/x-www-form-urlencoded'},
+      body: 'fb_api_req_friendly_name=' + name + '&variables=' + encodeURIComponent(JSON.stringify(variables))});
+  }
+  gql('PolarisProfileNoteBubbleQuery', {});  // ruído: outras consultas que a página também dispara
+  gql('PolarisProfilePageContentQuery', {username}).then(() => gql('PolarisProfilePostsQuery', {username}));
+  let next = null, loading = false;
+  async function load() {
+    loading = true;
+    const r = await fetch('/api/v1/friendships/111/followers/?count=12' + (next ? '&max_id=' + next : '') +
+                          '&search_surface=follow_list_page', {headers: hdrs});
+    let d = {};
+    try { d = await r.json(); } catch (e) {}
+    for (const u of d.users || []) {
+      const row = document.createElement('div'); row.className = 'row'; row.textContent = u.username;
+      document.getElementById('lista').appendChild(row);
+    }
+    next = d.next_max_id || null;
+    loading = false;
+  }
+  document.getElementById('seg').addEventListener('click', (e) => {
+    e.preventDefault(); document.getElementById('dlg').hidden = false; load();
+  });
+  document.getElementById('lista').addEventListener('scroll', (e) => {
+    const el = e.target;
+    if (!loading && next && el.scrollTop + el.clientHeight >= el.scrollHeight - 50) load();
+  });
+</script>
+</body></html>

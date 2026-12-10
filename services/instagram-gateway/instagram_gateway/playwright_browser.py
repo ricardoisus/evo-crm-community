@@ -1,7 +1,8 @@
 """Implementação real da porta: Chromium com perfil persistente (headful sob Xvfb em produção).
 
-Seletores e endpoints vêm de `selectors.py` (ajustar na fase 0). Nunca registra texto de mensagem, cookies ou
-cabeçalhos. Ricardo usa a mesma janela pela tela remota (noVNC); o gateway trabalha numa aba própria.
+Seletores e formatos vêm de `selectors.py` (conferidos na fase 0). Nenhuma chamada à API interna é fabricada:
+o gateway navega e clica como uma pessoa e lê as respostas de rede que a própria página dispara. Nunca registra
+texto de mensagem, cookies ou cabeçalhos. Ricardo usa a mesma janela pela tela remota (noVNC); o gateway trabalha numa aba própria.
 """
 from __future__ import annotations
 
@@ -31,20 +32,119 @@ log = logging.getLogger("instagram_gateway.browser")
 
 MAX_GRID = 9
 MAX_IMAGE_BYTES = 1_500_000
-MEDIA_TYPES = {"GraphImage": "IMAGE", "GraphVideo": "VIDEO", "GraphSidecar": "CAROUSEL_ALBUM"}
+GRID_IMAGE_MIN_WIDTH = 480  # menor versão com pelo menos esta largura (data URL leve, ainda legível pela IA)
 
-_FETCH_JS = """
-async ([url, appId, csrf]) => {
-  const r = await fetch(url, {credentials: 'include', headers: {
-    'X-IG-App-ID': appId, 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': csrf || '', 'Accept': 'application/json'}});
-  return {status: r.status, url: r.url, body: await r.text()};
+# Quantos nós de texto (fora do campo de digitação) contêm o trecho. Comparado antes/depois do Enter.
+_COUNT_TEXT_JS = """
+(snippet) => {
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let n = 0, node;
+  while ((node = w.nextNode())) {
+    if ((node.nodeValue || '').includes(snippet) && !(node.parentElement && node.parentElement.closest('[contenteditable="true"]'))) n++;
+  }
+  return n;
 }
 """
 
-_SENT_JS = """
-([snippet, bubbleSel]) => Array.from(document.querySelectorAll(bubbleSel)).some(
-  el => !el.closest('[contenteditable="true"]') && (el.innerText || '').includes(snippet))
+# Rola a lista do diálogo (o primeiro elemento rolável dentro dele) até o fim.
+_SCROLL_DIALOG_JS = """
+(dialogSel) => {
+  const d = document.querySelector(dialogSel);
+  if (!d) return false;
+  const els = [d, ...d.querySelectorAll('div')].filter(
+    e => e.scrollHeight > e.clientHeight + 20 && /auto|scroll/.test(getComputedStyle(e).overflowY));
+  if (!els.length) return false;
+  els[0].scrollTop = els[0].scrollHeight;
+  return true;
+}
 """
+
+# Nome da conta logada pelo primeiro link de perfil com foto (barra lateral).
+_OWN_USERNAME_JS = """
+(altRe) => {
+  const re = new RegExp(altRe);
+  for (const a of document.querySelectorAll('a[href]')) {
+    const img = a.querySelector('img[alt]');
+    if (!img) continue;
+    const m = (img.getAttribute('alt') || '').match(re);
+    if (m && m[1] && a.getAttribute('href') === '/' + m[1] + '/') return m[1];
+  }
+  return null;
+}
+"""
+
+
+def parse_json_body(body: str) -> Any:
+    """Corpo JSON da página; respostas GraphQL podem vir em várias linhas (streaming): usa a primeira com data."""
+    body = (body or "").strip()
+    if not body:
+        return None
+    try:
+        return json.loads(body)
+    except ValueError:
+        pass
+    first = None
+    for line in body.splitlines():
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            obj = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(obj, dict) and obj.get("data"):
+            return obj
+        first = first or obj
+    return first
+
+
+def parse_count(number: str, suffix: str | None = None) -> int | None:
+    """'15' → 15; '1.234' → 1234; '1,2' + 'mil' → 1200; '3' + 'mi' → 3000000."""
+    number = number.strip().rstrip(".,")
+    mult = {"mil": 1_000, "k": 1_000, "mi": 1_000_000, "m": 1_000_000}.get((suffix or "").lower(), 1)
+    try:
+        if mult > 1:
+            return int(float(number.replace(".", "").replace(",", ".")) * mult)
+        return int(number.replace(".", "").replace(",", ""))
+    except ValueError:
+        return None
+
+
+def check_payload(status: int, data: Any) -> None:
+    """Sinais de bloqueio numa resposta que a PRÓPRIA página recebeu (nunca num fetch nosso)."""
+    if isinstance(data, dict):
+        for f in ("message", "error_type"):
+            motivo = S.API_BLOCK_MESSAGES.get(str(data.get(f, "")).strip().lower())
+            if motivo:
+                raise SessionBlocked(motivo)
+        if data.get("spam") is True:
+            raise SessionBlocked("limite_de_acao")
+    if status == 429:
+        raise SessionBlocked("limite_de_acao")
+    if status == 401:
+        raise SessionBlocked(MOTIVO_LOGIN)
+
+
+def gql_name(response) -> str:
+    req = response.request
+    name = req.headers.get("x-fb-friendly-name") or ""
+    if not name:
+        m = re.search(r"fb_api_req_friendly_name=([^&]+)", req.post_data or "")
+        name = m.group(1) if m else ""
+    return name
+
+
+def pick_image(node: dict[str, Any]) -> str | None:
+    """URL de imagem do post (vídeo → capa; carrossel → primeira), na menor versão >= GRID_IMAGE_MIN_WIDTH."""
+    for src in (node, *((node.get("carousel_media") or [])[:1])):
+        cands = ((src or {}).get("image_versions2") or {}).get("candidates") or []
+        if cands:
+            ok = [c for c in cands if (c.get("width") or 0) >= GRID_IMAGE_MIN_WIDTH]
+            best = min(ok, key=lambda c: c.get("width") or 0) if ok else max(cands, key=lambda c: c.get("width") or 0)
+            return best.get("url")
+        if (src or {}).get("display_uri"):
+            return src["display_uri"]
+    return None
 
 
 class PlaywrightBrowser:
@@ -110,9 +210,11 @@ class PlaywrightBrowser:
 
     async def _goto(self, page, path: str) -> None:
         try:
-            await page.goto(self.base + path, wait_until="domcontentloaded")
+            resp = await page.goto(self.base + path, wait_until="domcontentloaded")
         except Exception as e:  # noqa: BLE001
             raise BrowserUnavailable("navegacao_falhou") from e
+        if resp is not None and resp.status in S.NAV_LIMIT_STATUS:
+            raise SessionBlocked("limite_de_acao")
         await self.pacer.between_actions()
         await self._detect_page_block(page)
 
@@ -131,38 +233,6 @@ class PlaywrightBrowser:
         for motivo, needles in S.BLOCK_TEXTS.items():
             if any(n in lowered for n in needles):
                 raise SessionBlocked(motivo)
-
-    async def _api_get(self, page, path: str) -> dict[str, Any]:
-        csrf = (await self._cookies()).get(S.COOKIE_CSRF, "")
-        try:
-            res = await page.evaluate(_FETCH_JS, [self.base + path, S.WEB_APP_ID, csrf])
-        except Exception as e:  # noqa: BLE001
-            raise BrowserUnavailable("api_falhou") from e
-        status, final_url, body = res["status"], res["url"], res["body"]
-        if any(part in final_url for part in S.LOGIN_URL_PARTS):
-            raise SessionBlocked(MOTIVO_LOGIN)
-        if any(part in final_url for part in S.CHECKPOINT_URL_PARTS):
-            raise SessionBlocked("checkpoint")
-        try:
-            data = json.loads(body) if body else {}
-        except ValueError:
-            data = None
-        if isinstance(data, dict):
-            for field in ("message", "error_type"):
-                motivo = S.API_BLOCK_MESSAGES.get(str(data.get(field, "")).strip().lower())
-                if motivo:
-                    raise SessionBlocked(motivo)
-            if data.get("spam") is True:
-                raise SessionBlocked("limite_de_acao")
-        if status == 429:
-            raise SessionBlocked("limite_de_acao")
-        if status == 401:
-            raise SessionBlocked(MOTIVO_LOGIN)
-        if status == 404:
-            raise ProfileNotFound()
-        if status >= 400 or not isinstance(data, dict):
-            raise BrowserUnavailable(f"api_http_{status}")
-        return data
 
     async def _image_data_url(self, url: str | None) -> str | None:
         if not url:
@@ -214,6 +284,8 @@ class PlaywrightBrowser:
 
     # ---- porta --------------------------------------------------------------------------------------------------
     async def check_session(self) -> SessionCheck:
+        """Checagem leve, só com o que a página mostra: cookies, sem formulário de login, sem diálogo de bloqueio
+        (o _goto já olha URL de checkpoint/login e diálogos) e o nome da conta pelo link do perfil na barra lateral."""
         page = await self._work_page()
         await self._goto(page, S.HOME_PATH)
         cookies = await self._cookies()
@@ -224,73 +296,183 @@ class PlaywrightBrowser:
             return SessionCheck(logged_in=False)
         username = None
         try:
-            info = await self._api_get(page, S.API_USER_INFO.format(user_id=ds_user_id))
-            username = (info.get("user") or {}).get("username")
-        except (BrowserUnavailable, ProfileNotFound):
-            pass  # checagem leve: sem o nome, segue com o cookie
+            username = await page.evaluate(_OWN_USERNAME_JS, S.OWN_PROFILE_IMG_ALT_RE)
+        except Exception:  # noqa: BLE001 - sem o nome, segue com o cookie
+            pass
         return SessionCheck(logged_in=True, ds_user_id=ds_user_id, username=username)
 
-    async def list_followers(self, ds_user_id: str) -> list[Follower]:
-        page = await self._work_page()
-        await self._goto(page, S.PROFILE_PATH.format(username=self.settings.account))
-        out: list[Follower] = []
-        seen: set[str] = set()
-        max_id: str | None = None
-        while True:
-            path = S.API_FOLLOWERS.format(user_id=ds_user_id, count=S.FOLLOWERS_PAGE_SIZE)
-            if max_id:
-                path += f"&max_id={max_id}"
+    def _collect(self, page, accept: Callable[[Any], bool]) -> tuple[list, Callable[[], None]]:
+        """Guarda as respostas de rede da página que passam no filtro. Devolve (lista, desligar)."""
+        got: list = []
+
+        def on_response(r):
             try:
-                data = await self._api_get(page, path)
-            except ProfileNotFound as e:
-                raise BrowserUnavailable("seguidores_indisponiveis") from e
-            for u in data.get("users") or []:
-                name = str(u.get("username") or "").lower()
-                if name and name not in seen:
-                    seen.add(name)
-                    out.append(Follower(username=name, full_name=u.get("full_name") or "",
-                                        is_private=bool(u.get("is_private")), profile_pic_url=u.get("profile_pic_url")))
-            max_id = data.get("next_max_id")
-            if not max_id or len(out) >= self.settings.followers_max:
-                break
-            await self.pacer.between_pages()
-        return out
+                if accept(r):
+                    got.append(r)
+            except Exception:  # noqa: BLE001
+                pass
+
+        page.on("response", on_response)
+        return got, lambda: page.remove_listener("response", on_response)
+
+    async def _wait_for(self, got: list, n: int, timeout_s: float) -> bool:
+        deadline = time.monotonic() + timeout_s
+        while len(got) < n:
+            if time.monotonic() >= deadline:
+                return False
+            await asyncio.sleep(0.2)
+        return True
+
+    async def _read_json(self, response) -> Any:
+        try:
+            body = await response.text()
+        except Exception:  # noqa: BLE001 - corpo indisponível (página navegou)
+            body = ""
+        data = parse_json_body(body)
+        check_payload(response.status, data)
+        return data
+
+    async def list_followers(self, ds_user_id: str) -> list[Follower]:
+        """Abre o próprio perfil, clica em "seguidores" e rola o modal; lê as respostas que a página recebe."""
+        page = await self._work_page()
+        pattern = re.compile(S.FOLLOWERS_RESPONSE_RE)
+
+        def accept(r):
+            m = pattern.search(r.url)
+            return bool(m) and (not ds_user_id or m.group(1) == str(ds_user_id))
+
+        got, stop = self._collect(page, accept)
+        try:
+            await self._goto(page, S.PROFILE_PATH.format(username=self.settings.account))
+            link = page.locator(S.PROFILE_HEADER).get_by_text(re.compile(S.FOLLOWERS_LINK_TEXT_RE, re.I)).first
+            try:
+                await self._human_click(page, link)
+            except Exception as e:  # noqa: BLE001
+                await self._detect_page_block(page)
+                raise BrowserUnavailable("link_seguidores_ausente") from e
+            out: list[Follower] = []
+            seen: set[str] = set()
+            done = 0
+            stalls = 0
+            while True:
+                if not await self._wait_for(got, done + 1, S.FOLLOWERS_RESPONSE_WAIT_S):
+                    await self._detect_page_block(page)
+                    if done == 0:
+                        raise BrowserUnavailable("seguidores_indisponiveis")
+                    stalls += 1
+                    if stalls >= S.FOLLOWERS_STALL_SCROLLS:
+                        log.warning("seguidores: lista parou de carregar após %d páginas", done)
+                        break
+                    await page.evaluate(_SCROLL_DIALOG_JS, S.DIALOG)
+                    continue
+                stalls = 0
+                data = await self._read_json(got[done])
+                done += 1
+                if not isinstance(data, dict):
+                    raise BrowserUnavailable("seguidores_formato_inesperado")
+                for u in data.get("users") or []:
+                    name = str(u.get("username") or "").lower()
+                    if name and name not in seen:
+                        seen.add(name)
+                        out.append(Follower(username=name, full_name=u.get("full_name") or "",
+                                            is_private=bool(u.get("is_private")),
+                                            profile_pic_url=u.get("profile_pic_url")))
+                if not data.get("next_max_id") or data.get("has_more") is False or len(out) >= self.settings.followers_max:
+                    break
+                await self.pacer.between_pages()
+                await self._detect_page_block(page)
+                if not await page.evaluate(_SCROLL_DIALOG_JS, S.DIALOG):
+                    raise BrowserUnavailable("modal_seguidores_ausente")
+            try:
+                await page.keyboard.press("Escape")
+            except Exception:  # noqa: BLE001
+                pass
+            return out
+        finally:
+            stop()
 
     async def read_profile(self, username: str) -> dict[str, Any]:
+        """Abre o perfil e lê as consultas GraphQL que a própria página dispara (dados + grid)."""
         page = await self._work_page()
-        await self._goto(page, S.PROFILE_PATH.format(username=username))
-        data = await self._api_get(page, S.API_PROFILE.format(username=username))
-        user = (data.get("data") or {}).get("user")
-        if not user:
-            raise ProfileNotFound()
-        timeline = user.get("edge_owner_to_timeline_media") or {}
+
+        def accept(r):
+            return any(p in r.url for p in S.GRAPHQL_PATH_PARTS) and gql_name(r) in (S.GQL_PROFILE, S.GQL_POSTS)
+
+        got, stop = self._collect(page, accept)
+        try:
+            await self._goto(page, S.PROFILE_PATH.format(username=username))
+            user = await self._profile_user(page, got, username)
+            posts: list[dict[str, Any]] = []
+            deadline = time.monotonic() + S.POSTS_RESPONSE_TIMEOUT_S
+            while not posts and time.monotonic() < deadline:
+                for r in [r for r in got if gql_name(r) == S.GQL_POSTS]:
+                    data = await self._read_json(r)
+                    conn = ((data or {}).get("data") or {}).get(S.GQL_POSTS_ROOT) or {}
+                    edges = conn.get("edges") or []
+                    if edges and ((edges[0].get("node") or {}).get("user") or {}).get("username", "").lower() \
+                            not in ("", username.lower()):
+                        continue  # posts de outra pessoa
+                    posts = [e.get("node") or {} for e in edges]
+                    if posts:
+                        break
+                if not posts:
+                    await asyncio.sleep(0.3)
+            header = ""
+            try:
+                header = await page.locator(S.PROFILE_HEADER).first.inner_text(timeout=3_000)
+            except Exception:  # noqa: BLE001
+                pass
+        finally:
+            stop()
+
+        m = re.search(S.POSTS_COUNT_RE, header, re.I)
         media = []
-        for edge in (timeline.get("edges") or [])[:MAX_GRID]:
-            node = edge.get("node") or {}
-            captions = ((node.get("edge_media_to_caption") or {}).get("edges") or [])
-            caption = ((captions[0].get("node") or {}).get("text") if captions else "") or ""
-            ts = node.get("taken_at_timestamp")
+        for node in posts[:MAX_GRID]:
+            ts = node.get("taken_at")
             media.append({
-                "caption": caption,
-                "media_type": MEDIA_TYPES.get(node.get("__typename"), "VIDEO" if node.get("is_video") else "IMAGE"),
+                "caption": ((node.get("caption") or {}).get("text") or ""),
+                "media_type": S.MEDIA_TYPE_V1.get(node.get("media_type"), "IMAGE"),
                 "timestamp": datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+0000") if ts else None,
                 # Sempre imagem (vídeo → capa), como data URL: a CDN do Instagram expira e bloqueia o provedor.
-                "media_url": await self._image_data_url(node.get("display_url") or node.get("thumbnail_src")),
+                "media_url": await self._image_data_url(pick_image(node)),
             })
+        links = user.get("bio_links") or []
         return {
             "username": user.get("username") or username,
             "name": user.get("full_name") or "",
             "biography": user.get("biography") or "",
-            "website": user.get("external_url"),
-            "followers_count": (user.get("edge_followed_by") or {}).get("count"),
-            "follows_count": (user.get("edge_follow") or {}).get("count"),
-            "media_count": timeline.get("count"),
+            "website": user.get("external_url") or (links[0].get("url") if links else None),
+            "followers_count": user.get("follower_count"),
+            "follows_count": user.get("following_count"),
+            "media_count": parse_count(m.group(1), m.group(2)) if m else None,
             "is_private": bool(user.get("is_private")),
-            "is_business": bool(user.get("is_business_account")),
-            "category": user.get("category_name"),
-            "profile_picture_url": await self._image_data_url(user.get("profile_pic_url_hd") or user.get("profile_pic_url")),
+            "is_business": bool(user.get("is_business") or user.get("is_professional_account")),
+            "category": user.get("category") or None,
+            "profile_picture_url": await self._image_data_url(
+                (user.get("hd_profile_pic_url_info") or {}).get("url") or user.get("profile_pic_url")),
             "media": {"data": media},
         }
+
+    async def _profile_user(self, page, got: list, username: str) -> dict[str, Any]:
+        deadline = time.monotonic() + S.PROFILE_RESPONSE_TIMEOUT_S
+        checked = 0
+        while time.monotonic() < deadline:
+            mine = [r for r in got if gql_name(r) == S.GQL_PROFILE]
+            for r in mine[checked:]:
+                data = await self._read_json(r)
+                user = ((data or {}).get("data") or {}).get("user")
+                if isinstance(user, dict) and str(user.get("username") or "").lower() == username.lower():
+                    return user
+            checked = len(mine)
+            try:
+                body = (await page.locator("body").inner_text(timeout=2_000)).lower()
+            except Exception:  # noqa: BLE001
+                body = ""
+            if any(t in body for t in S.PROFILE_NOT_FOUND_TEXTS):
+                raise ProfileNotFound()
+            await asyncio.sleep(0.4)
+        await self._detect_page_block(page)
+        raise BrowserUnavailable("perfil_indisponivel")
 
     async def send_message(self, username: str, text: str, before_send: Callable[[], Awaitable[None]]) -> SendResult:
         page = await self._work_page()
@@ -327,10 +509,12 @@ class PlaywrightBrowser:
         await self.pacer.between_actions()
         await self._detect_page_block(page)
 
+        snippet = self._snippet(text)
+        before = await page.evaluate(_COUNT_TEXT_JS, snippet)
         # Ponto sem volta: a partir daqui um reenvio é proibido (gravado antes do Enter).
         await before_send()
         await page.keyboard.press("Enter")
-        return await self._confirm_sent(page, text)
+        return await self._confirm_sent(page, snippet, before)
 
     async def _click_result(self, page, username: str) -> bool:
         """Clica no resultado com o username exato. A lista pode se redesenhar durante o clique: tenta de novo."""
@@ -358,9 +542,13 @@ class PlaywrightBrowser:
             await asyncio.sleep(0.3)
         return None
 
-    async def _confirm_sent(self, page, text: str) -> SendResult:
+    @staticmethod
+    def _snippet(text: str) -> str:
+        """Trecho final da mensagem (última linha, até 60 caracteres): cabe num único nó de texto do balão."""
         lines = [ln.strip() for ln in text.replace("\r", "\n").split("\n") if ln.strip()]
-        snippet = lines[-1][:60] if lines else text[:60]
+        return lines[-1][:60] if lines else text[:60]
+
+    async def _confirm_sent(self, page, snippet: str, before: int) -> SendResult:
         deadline = time.monotonic() + S.SEND_CONFIRM_TIMEOUT_S
         while time.monotonic() < deadline:
             await asyncio.sleep(0.5)
@@ -368,7 +556,7 @@ class PlaywrightBrowser:
             body = (await page.locator("body").inner_text()).lower()
             if any(t in body for t in S.SEND_FAILURE_TEXTS):
                 return SendResult(status="incerto", motivo="falha_exibida", thread_id=self._thread_id(page))
-            if await page.evaluate(_SENT_JS, [snippet, S.SENT_BUBBLE]):
+            if await page.evaluate(_COUNT_TEXT_JS, snippet) > before:
                 return SendResult(status="enviado", thread_id=self._thread_id(page))
         return SendResult(status="incerto", motivo="envio_nao_confirmado", thread_id=self._thread_id(page))
 

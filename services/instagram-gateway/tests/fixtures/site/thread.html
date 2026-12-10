@@ -2,8 +2,8 @@
 <style>#c{min-height:40px;border:1px solid #999;white-space:pre-wrap}</style></head>
 <body>
 <main role="main">
-  <div role="grid" id="msgs"></div>
-  <div role="textbox" contenteditable="true" aria-label="Mensagem" id="c"></div>
+  <div id="msgs"></div>
+  <div role="textbox" contenteditable="true" aria-placeholder="Mensagem..." id="c"></div>
 </main>
 <script>
   const c = document.getElementById('c');
@@ -17,7 +17,7 @@
     if (mode === 'fail') {
       const f = document.createElement('div'); f.textContent = 'Não foi possível enviar.'; document.body.appendChild(f);
     } else if (mode === 'ok') {
-      const row = document.createElement('div'); row.setAttribute('role', 'row'); row.innerText = text;
+      const row = document.createElement("div"); row.innerText = text;
       document.getElementById('msgs').appendChild(row);
     } // 'silent': nada aparece
   });

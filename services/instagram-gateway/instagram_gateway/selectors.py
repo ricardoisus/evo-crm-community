@@ -1,21 +1,42 @@
-"""Seletores, rótulos e endpoints do Instagram web — TUDO o que depende da página real fica aqui.
+"""Seletores, rótulos e formatos do Instagram web — TUDO o que depende da página real fica aqui.
 
-AJUSTAR NA FASE 0: nada neste arquivo foi conferido contra o Instagram de verdade. Foi escrito a partir do que se
-conhece do instagram.com (dez/2026) e coberto nos testes só contra páginas falsas locais
-(tests/fixtures/site). Na fase 0, com a sessão de Ricardo aberta pela tela remota, conferir cada item com o
-DevTools e corrigir aqui; o resto do código não precisa mudar.
+Conferido na fase 0 (10/12/2026) contra o instagram.com real, logado no @incon.vendas pela tela remota do homelab.
+O gateway NÃO fabrica chamadas à API interna (um fetch montado à mão levou 429 e 404 "not-logged-in"): ele navega
+como uma pessoa e LÊ as respostas de rede que a própria página dispara (seguidores: /api/v1/friendships/…; perfil:
+GraphQL PolarisProfilePageContentQuery + PolarisProfilePostsQuery). Se o Instagram mudar a página, corrigir aqui.
 
 Listas = alternativas tentadas em ordem (conta em pt-BR primeiro, inglês como reserva).
 """
 from __future__ import annotations
 
-# ---- Endpoints internos usados pela própria página logada (mesmos cookies e cabeçalhos do web) ----------------
-# AJUSTAR NA FASE 0: conferir no DevTools > Network ao abrir "seguidores" e um perfil.
-WEB_APP_ID = "936619743392459"  # cabeçalho X-IG-App-ID do instagram.com
-API_FOLLOWERS = "/api/v1/friendships/{user_id}/followers/?count={count}&search_surface=follow_list_page"
-FOLLOWERS_PAGE_SIZE = 25
-API_PROFILE = "/api/v1/users/web_profile_info/?username={username}"
-API_USER_INFO = "/api/v1/users/{user_id}/info/"
+# ---- Respostas de rede que a própria página dispara (observadas na fase 0) ------------------------------------
+# Modal "seguidores": GET /api/v1/friendships/<id>/followers/?count=12[&max_id=…]&search_surface=follow_list_page
+#   → {users:[{username, full_name, is_private, profile_pic_url, …}], next_max_id?, has_more, big_list, status}
+FOLLOWERS_RESPONSE_RE = r"/api/v1/friendships/(\d+)/followers/"
+# Perfil: POST /api/graphql com cabeçalho x-fb-friendly-name (ou fb_api_req_friendly_name no corpo).
+GRAPHQL_PATH_PARTS = ("/api/graphql", "/graphql/query")
+GQL_PROFILE = "PolarisProfilePageContentQuery"  # data.user: username, full_name, biography, follower_count…
+GQL_POSTS = "PolarisProfilePostsQuery"  # data.xdt_api__v1__feed__user_timeline_graphql_connection.edges[].node
+GQL_POSTS_ROOT = "xdt_api__v1__feed__user_timeline_graphql_connection"
+# media_type do feed v1: 1 imagem, 2 vídeo, 8 carrossel.
+MEDIA_TYPE_V1 = {1: "IMAGE", 2: "VIDEO", 8: "CAROUSEL_ALBUM"}
+PROFILE_RESPONSE_TIMEOUT_S = 20.0
+POSTS_RESPONSE_TIMEOUT_S = 8.0  # perfil privado/sem posts não dispara a consulta de posts
+# Perfil inexistente: a página mostra este aviso.
+PROFILE_NOT_FOUND_TEXTS = ("esta página não está disponível", "sorry, this page isn't available",
+                           "this page isn't available")
+
+# ---- Perfil próprio: link "N seguidores" no cabeçalho (é <a role="link" href="#">, sem /followers/) -----------
+PROFILE_HEADER = "header"
+FOLLOWERS_LINK_TEXT_RE = r"seguidores|followers"
+# Contagem de posts só aparece no cabeçalho ("15 posts", "1.234 publicações", "1,2 mil posts").
+POSTS_COUNT_RE = r"([\d.,]+)\s*(mil|mi|k|m)?\s+(?:posts?|publicaç)"
+FOLLOWERS_STALL_SCROLLS = 3  # rolagens seguidas sem resposta nova = fim da lista
+FOLLOWERS_RESPONSE_WAIT_S = 8.0
+
+# ---- Nome da conta logada (sem API): link do próprio perfil na barra lateral --------------------------------------
+# <a href="/incon.vendas/"><img alt="Foto do perfil de incon.vendas"></a>; é o primeiro desse tipo na página inicial.
+OWN_PROFILE_IMG_ALT_RE = r"^(?:Foto do perfil de |)([A-Za-z0-9._]+)(?:'s profile picture|)$"
 
 # ---- Cookies da sessão --------------------------------------------------------------------------------------------
 COOKIE_USER_ID = "ds_user_id"
@@ -29,6 +50,8 @@ PROFILE_PATH = "/{username}/"
 THREAD_URL_RE = r"/direct/t/([^/?#]+)"
 
 # ---- Bloqueio / checkpoint --------------------------------------------------------------------------------------
+# Status HTTP da própria navegação que significam limite.
+NAV_LIMIT_STATUS = (429,)
 # Trechos de URL que significam checkpoint ("confirme que é você", verificação, suspensão).
 CHECKPOINT_URL_PARTS = ("/challenge", "/checkpoint", "/accounts/suspended", "/auth_platform", "/accounts/disabled")
 LOGIN_URL_PARTS = ("/accounts/login",)
@@ -47,7 +70,7 @@ BLOCK_TEXTS = {
         "suspicious activity", "verifique sua identidade", "verify your identity",
     ),
 }
-# Respostas JSON da API interna (campo "message" / "error_type").
+# Respostas JSON que a própria página recebe (campo "message" / "error_type").
 API_BLOCK_MESSAGES = {
     "checkpoint_required": "checkpoint",
     "challenge_required": "checkpoint",
@@ -72,6 +95,7 @@ SEARCH_INPUT = (
 DIALOG = '[role="dialog"]'
 # O resultado é localizado pelo username com texto exato dentro do diálogo (ver PlaywrightBrowser._pick_result).
 CHAT_BUTTON = (
+    '[role="dialog"] [role="button"]:text-is("Conversa")',  # pt-BR observado na fase 0
     '[role="dialog"] [role="button"]:text-is("Bate-papo")',
     '[role="dialog"] [role="button"]:text-is("Conversar")',
     '[role="dialog"] [role="button"]:text-is("Chat")',
@@ -81,11 +105,13 @@ CHAT_BUTTON = (
 
 # ---- Direct: conversa aberta --------------------------------------------------------------------------------------
 COMPOSER = (
+    'div[role="textbox"][contenteditable="true"][aria-placeholder="Mensagem..."]',  # observado na fase 0
+    'div[role="textbox"][contenteditable="true"][aria-placeholder="Message..."]',
     'div[role="textbox"][contenteditable="true"][aria-label="Mensagem"]',
     'div[role="textbox"][contenteditable="true"][aria-label="Message"]',
     'div[role="textbox"][contenteditable="true"]',
 )
-# Elementos onde as mensagens enviadas aparecem. A confirmação procura o trecho final da mensagem fora do campo.
-SENT_BUBBLE = 'div[role="row"], div[role="gridcell"]'
+# Confirmação do envio: conta os nós de texto com o trecho final da mensagem fora do campo de digitação, antes e
+# depois do Enter (a conversa real não usa role=row/gridcell; os balões são divs sem papel).
 SEND_FAILURE_TEXTS = ("não foi possível enviar", "failed to send", "couldn't send", "não enviada")
 SEND_CONFIRM_TIMEOUT_S = 15.0

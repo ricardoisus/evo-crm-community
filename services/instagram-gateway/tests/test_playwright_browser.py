@@ -1,7 +1,8 @@
 """Camada Playwright contra o Instagram falso local (Chromium headless; em produção roda com tela sob Xvfb).
 
-Provam o fluxo e a detecção com os seletores de `selectors.py`; NÃO provam que esses seletores servem no
-Instagram real — isso é a fase 0.
+Provam o fluxo e a detecção com os seletores de `selectors.py` contra páginas que imitam o comportamento real
+observado na fase 0 (a página faz as chamadas; o gateway só navega, clica e lê as respostas). As respostas usam o
+formato real (tests/fixtures/real) com valores fictícios.
 """
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ import pytest
 from instagram_gateway import selectors as S
 from instagram_gateway.app import create_app
 from instagram_gateway.config import Settings
-from instagram_gateway.playwright_browser import PlaywrightBrowser
+from instagram_gateway.playwright_browser import PlaywrightBrowser, parse_count, parse_json_body, pick_image
 from instagram_gateway.port import SessionBlocked
 from instagram_gateway.store import Store
 
@@ -47,6 +48,21 @@ async def _noop():
 async def test_check_session_ok(pw, site):
     chk = await pw.check_session()
     assert chk.logged_in and chk.ds_user_id == "111" and chk.username == "incon.vendas"
+    assert site.api_calls == []  # checagem leve: nenhuma chamada à API interna
+
+
+async def test_check_session_ignora_429_de_api(pw, site):
+    """O 429 da fase 0 veio de um fetch fabricado; a checagem não faz fetch, então nada a marcar."""
+    site.mode = "api_429"
+    chk = await pw.check_session()
+    assert chk.logged_in and chk.username == "incon.vendas"
+
+
+async def test_429_na_propria_navegacao_e_limite(pw, site):
+    site.mode = "nav_429"
+    with pytest.raises(SessionBlocked) as e:
+        await pw.check_session()
+    assert e.value.motivo == "limite_de_acao"
 
 
 async def test_check_session_login_e_checkpoint(pw, site):
@@ -64,10 +80,11 @@ async def test_followers_paginados(pw, site):
     followers = await pw.list_followers("111")
     assert len(followers) == 60 and len({f.username for f in followers}) == 60
     assert followers[0].username == "seguidor000" and followers[0].is_private is True
-    assert len([c for c in site.api_calls if "followers" in c]) == 3  # 25 + 25 + 10
+    assert len([c for c in site.api_calls if "followers" in c]) == 5  # 12 por rolagem, como o modal real
 
 
-@pytest.mark.parametrize("mode,motivo", [("api_checkpoint", "checkpoint"), ("api_feedback", "limite_de_acao")])
+@pytest.mark.parametrize("mode,motivo", [("api_checkpoint", "checkpoint"), ("api_feedback", "limite_de_acao"),
+                                         ("api_429", "limite_de_acao")])
 async def test_followers_bloqueio_pela_api(pw, site, mode, motivo):
     await pw.check_session()
     site.mode = mode
@@ -80,13 +97,26 @@ async def test_profile_formato_business_discovery_com_data_urls(pw, site):
     p = await pw.read_profile("ana.semijoias")
     assert p["username"] == "ana.semijoias" and p["name"] == "Ana Semijoias"
     assert p["biography"] == "Semijoias banhadas a ouro" and p["website"] == "https://ana.example"
-    assert p["followers_count"] == 1234 and p["media_count"] == 87 and p["is_private"] is False
+    assert p["followers_count"] == 1234 and p["follows_count"] == 321 and p["media_count"] == 87
+    assert p["is_private"] is False and p["is_business"] is False and p["category"] is None
     assert p["profile_picture_url"].startswith("data:image/jpeg;base64,")
     media = p["media"]["data"]
     assert len(media) == 9  # no máximo 9 do grid
     assert media[0]["caption"].startswith("Legenda 0") and media[0]["timestamp"].endswith("+0000")
-    assert media[1]["media_type"] == "VIDEO" and media[0]["media_type"] == "IMAGE"
+    assert [m["media_type"] for m in media[:3]] == ["IMAGE", "VIDEO", "CAROUSEL_ALBUM"]
     assert all(m["media_url"].startswith("data:image/") for m in media)
+    assert "graphql:PolarisProfilePageContentQuery" in site.api_calls  # quem consultou foi a página
+
+
+def test_auxiliares_de_formato():
+    assert parse_count("15") == 15 and parse_count("1.234") == 1234 and parse_count("1,2", "mil") == 1200
+    assert parse_json_body('{"data": {"a": 1}}\n{"extensions": {}}') == {"data": {"a": 1}}
+    assert parse_json_body("") is None
+    node = {"image_versions2": {"candidates": [{"width": 1080, "url": "g"}, {"width": 640, "url": "m"},
+                                               {"width": 320, "url": "p"}]}}
+    assert pick_image(node) == "m"
+    assert pick_image({"image_versions2": None, "carousel_media": [node]}) == "m"
+    assert pick_image({}) is None
 
 
 async def test_profile_inexistente(pw, site):

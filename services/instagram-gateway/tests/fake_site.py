@@ -1,9 +1,12 @@
-"""Instagram falso local (HTML em tests/fixtures/site + API JSON mínima) para testar a camada Playwright.
+"""Instagram falso local (HTML em tests/fixtures/site + respostas no formato real de tests/fixtures/real).
 
-Imita só o que `selectors.py` espera; não é uma cópia do Instagram.
+Como no Instagram real (fase 0), as páginas é que chamam a API: o modal de seguidores busca
+/api/v1/friendships/<id>/followers/ ao abrir e ao rolar; o perfil dispara GraphQL (PolarisProfilePageContentQuery e
+PolarisProfilePostsQuery). O gateway só navega, clica e lê essas respostas. Valores são fictícios.
 """
 from __future__ import annotations
 
+import copy
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -11,6 +14,11 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 SITE = Path(__file__).parent / "fixtures" / "site"
+REAL = Path(__file__).parent / "fixtures" / "real"
+
+
+def _real(name: str) -> dict:
+    return json.loads((REAL / name).read_text(encoding="utf-8"))
 # JPEG mínimo (1x1) suficiente para virar data URL
 JPEG = bytes.fromhex(
     "ffd8ffe000104a46494600010100000100010000ffdb004300080606070605080707070909080a0c140d0c0b0b0c1912130f141d1a1f1e1d1a"
@@ -30,11 +38,14 @@ USERS = [
 
 class FakeInstagram:
     def __init__(self, followers: int = 60):
-        self.mode = "ok"  # ok | login | checkpoint | limit_dialog | api_checkpoint | api_feedback
+        # ok | login | checkpoint | limit_dialog | nav_429 | api_checkpoint | api_feedback | api_429
+        # (api_* valem para as chamadas que a própria página faz)
+        self.mode = "ok"
         self.send_mode = "ok"  # ok | fail | silent
         self.account = "incon.vendas"
         self.followers = [{"username": f"seguidor{i:03d}", "full_name": f"Seguidor {i}", "is_private": i % 3 == 0,
                            "profile_pic_url": f"/img/s{i}.jpg"} for i in range(followers)]
+        self.followers_page_size = 12  # como o modal real
         self.sent: list[str] = []
         self.api_calls: list[str] = []
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), self._handler())
@@ -103,6 +114,8 @@ class FakeInstagram:
                     return self._redirect("/accounts/login/?next=" + path)
                 if site.mode == "checkpoint":
                     return self._redirect("/challenge/abc/")
+                if site.mode == "nav_429":
+                    return self._send(429, b"")
                 if path == "/":
                     return self._page("home.html")
                 if path == "/direct/inbox/":
@@ -111,9 +124,20 @@ class FakeInstagram:
                     return self._page("inbox.html", {"<!--BLOCK_DIALOG-->": block})
                 if path.startswith("/direct/t/"):
                     return self._page("thread.html")
-                return self._page("profile.html")
+                name = path.strip("/").split("/")[0]
+                if name == "naoexiste":
+                    return self._page("notfound.html")
+                own = name == site.account
+                return self._page("profile.html", {"__OWN__": "true" if own else "false",
+                                                   "__POSTS__": "15" if own else "87",
+                                                   "__FOLLOWERS__": str(len(site.followers))})
 
             def do_POST(self):  # noqa: N802
+                if self.path == "/api/graphql":
+                    n = int(self.headers.get("Content-Length") or 0)
+                    body = parse_qs(self.rfile.read(n).decode("utf-8"))
+                    return self._graphql(self.headers.get("X-FB-Friendly-Name") or "",
+                                         json.loads((body.get("variables") or ["{}"])[0]))
                 if self.path == "/__sent":
                     n = int(self.headers.get("Content-Length") or 0)
                     text = self.rfile.read(n).decode("utf-8")
@@ -132,31 +156,58 @@ class FakeInstagram:
                     return self._json(400, {"message": "checkpoint_required", "status": "fail"})
                 if site.mode == "api_feedback":
                     return self._json(400, {"message": "feedback_required", "spam": True, "status": "fail"})
-                if path == "/api/v1/users/111/info/":
-                    return self._json(200, {"user": {"pk": "111", "username": site.account}})
+                if site.mode == "api_429":
+                    return self._send(429, b"", "application/json")
                 if path == "/api/v1/friendships/111/followers/":
-                    count = int((qs.get("count") or ["25"])[0])
+                    count = int((qs.get("count") or ["12"])[0])
                     start = int((qs.get("max_id") or ["0"])[0])
-                    page = site.followers[start:start + count]
+                    data = _real("followers_page.json")
+                    tpl = data["users"][0]
+                    data["users"] = [{**copy.deepcopy(tpl), **u, "pk": str(5000 + start + i)}
+                                     for i, u in enumerate(site.followers[start:start + count])]
+                    data["page_size"] = count
                     nxt = start + count
-                    data = {"users": page, "status": "ok"}
-                    if nxt < len(site.followers):
+                    data["has_more"] = nxt < len(site.followers)
+                    if data["has_more"]:
                         data["next_max_id"] = str(nxt)
+                    else:
+                        data.pop("next_max_id", None)
                     return self._json(200, data)
-                if path == "/api/v1/users/web_profile_info/":
-                    name = (qs.get("username") or [""])[0]
-                    if name == "naoexiste":
-                        return self._json(404, {"status": "fail"})
-                    edges = [{"node": {"__typename": "GraphVideo" if i == 1 else "GraphImage", "is_video": i == 1,
-                                       "display_url": f"{site.url}/img/g{i}.jpg", "taken_at_timestamp": 1765400000 - i * 86400,
-                                       "edge_media_to_caption": {"edges": [{"node": {"text": f"Legenda {i}\nlinha 2"}}]}}}
-                             for i in range(12)]
-                    return self._json(200, {"data": {"user": {
-                        "username": name, "full_name": "Ana Semijoias", "biography": "Semijoias banhadas a ouro",
-                        "external_url": "https://ana.example", "edge_followed_by": {"count": 1234},
-                        "edge_follow": {"count": 321}, "is_private": False, "is_business_account": False,
-                        "category_name": None, "profile_pic_url_hd": f"{site.url}/img/perfil.jpg",
-                        "edge_owner_to_timeline_media": {"count": 87, "edges": edges}}}, "status": "ok"})
                 return self._json(404, {"status": "fail"})
+
+            def _graphql(self, name, variables):
+                site.api_calls.append("graphql:" + name)
+                if site.mode == "api_checkpoint":
+                    return self._json(400, {"message": "checkpoint_required", "status": "fail"})
+                username = variables.get("username") or ""
+                if name == "PolarisProfilePageContentQuery":
+                    data = _real("profile_page_content.json")
+                    data["data"]["user"].update({"username": username, "full_name": "Ana Semijoias",
+                                                 "biography": "Semijoias banhadas a ouro", "external_url": "https://ana.example",
+                                                 "follower_count": 1234, "following_count": 321, "is_business": False,
+                                                 "is_professional_account": False, "category": "",
+                                                 "hd_profile_pic_url_info": {"url": f"{site.url}/img/perfil.jpg"}})
+                    return self._json(200, data)
+                if name == "PolarisProfilePostsQuery":
+                    data = _real("profile_posts.json")
+                    tpl = data["data"]["xdt_api__v1__feed__user_timeline_graphql_connection"]["edges"][0]
+                    edges = []
+                    for i in range(12):
+                        e = copy.deepcopy(tpl)
+                        node = e["node"]
+                        node["media_type"] = 2 if i == 1 else (8 if i == 2 else 1)
+                        node["taken_at"] = 1765400000 - i * 86400
+                        node["caption"]["text"] = f"Legenda {i}\nlinha 2"
+                        node["user"]["username"] = username
+                        for c in node["image_versions2"]["candidates"]:
+                            c["url"] = f"{site.url}/img/g{i}_{c['width']}.jpg"
+                        if i == 2:  # carrossel: a imagem vem do primeiro item
+                            node["carousel_media"] = [{"image_versions2": node.pop("image_versions2")}]
+                        edges.append(e)
+                    data["data"]["xdt_api__v1__feed__user_timeline_graphql_connection"]["edges"] = edges
+                    # como no real, o corpo pode trazer mais de um objeto JSON (um por linha)
+                    body = json.dumps(data) + "\n" + json.dumps({"extensions": {"is_final": True}})
+                    return self._send(200, body.encode(), "application/json")
+                return self._json(200, {"data": {}, "extensions": {"is_final": True}})
 
         return H

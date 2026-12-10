@@ -1,8 +1,9 @@
 # instagram-gateway
 
 Data: 10/12/2026. Etapa 1 da cadeia "Social Selling: seguidores" (fase 1 do design).
-Status: código, testes e artefatos de instalação prontos; **nada instalado no homelab, nada testado contra o
-Instagram real**. Os seletores dependem da fase 0.
+Status (10/12/2026, fase 0): instalado no homelab e validado contra o Instagram real com o @incon.vendas
+(status ok, 144 seguidores lidos, perfil com 9 imagens, 1 DM de teste enviada a `oricardohenrique_`). Ver
+"Resultado da fase 0" abaixo.
 Fonte: [design](../../docs/superpowers/specs/2026-12-10-social-selling-seguidores-design.md), seções 5.1, 6 e 7.
 
 Serviço "burro" que roda no **homelab** (IP residencial) e mantém a sessão do @incon.vendas num Chromium real com
@@ -13,7 +14,7 @@ decide quem abordar e não tem horário: isso fica na Evo.
 |---|---|
 | API HTTP (FastAPI, 1 processo) | `instagram_gateway/app.py`: autenticação, fila de 1, bloqueio, idempotência |
 | Porta do navegador | `instagram_gateway/port.py` (interface); `playwright_browser.py` (Chromium real) |
-| Seletores/endpoints do Instagram | `instagram_gateway/selectors.py`: **único arquivo a ajustar na fase 0** |
+| Seletores e formatos do Instagram | `instagram_gateway/selectors.py`: conferidos na fase 0; único arquivo a ajustar se a página mudar |
 | Ritmo humano | `instagram_gateway/pace.py` |
 | Estado persistente | `instagram_gateway/store.py`: SQLite em `$IG_GATEWAY_DATA_DIR/gateway.db` |
 | Instalação | `deploy/install.sh`, `deploy/systemd/*.service`, `deploy/env.example`, `deploy/cloudflared-ingress.example.yml` |
@@ -193,6 +194,39 @@ Ver `deploy/cloudflared-ingress.example.yml`. No túnel que já existe (sem cria
 
 Conferência: `curl -s -o /dev/null -w '%{http_code}' https://ig-gateway.agenciavetorial.com/status` → `401`;
 com o Bearer → `200`. `https://ig-login.../vnc.html` sem login no Access → tela do Access, nunca o noVNC.
+
+## Como o gateway lê o Instagram (conferido na fase 0)
+
+O gateway **não fabrica chamadas à API interna**: um `fetch` montado à mão em `/api/v1/users/<id>/info/` levou 429
+de corpo vazio e `web_profile_info` levou 404 "not-logged-in", o que marcava a sessão como bloqueada sem motivo.
+Agora ele navega e clica como uma pessoa e lê as respostas de rede que a própria página dispara:
+
+- **Sessão (`/status`):** cookies `sessionid` + `ds_user_id`, página inicial sem formulário de login, sem URL de
+  checkpoint/login e sem diálogo de bloqueio; nome da conta pelo link do perfil na barra lateral
+  (`img alt="Foto do perfil de <conta>"`). Nenhuma chamada de API. Status 429 da própria navegação = limite.
+- **Seguidores:** abre `/<conta>/`, clica em "N seguidores" no cabeçalho (`<a role="link" href="#">`) e rola o
+  modal; a página busca `GET /api/v1/friendships/<id>/followers/?count=12[&max_id=…]` (`users`, `next_max_id`,
+  `has_more`). Bloqueio nessas respostas (429, `feedback_required`, `checkpoint_required`) para tudo.
+- **Perfil:** abre `/<username>/`; a página dispara GraphQL `PolarisProfilePageContentQuery` (`data.user`:
+  `full_name`, `biography`, `external_url`/`bio_links`, `follower_count`, `following_count`, `is_private`,
+  `is_business`, `category`, `hd_profile_pic_url_info`) e `PolarisProfilePostsQuery`
+  (`xdt_api__v1__feed__user_timeline_graphql_connection.edges[].node`: `caption.text`, `taken_at`, `media_type`
+  1/2/8, `image_versions2.candidates`). O número de posts vem do texto do cabeçalho.
+- **Direct:** ícone `svg[aria-label="Nova mensagem"]` → `input[name="queryBox"]` → resultado com o username exato
+  → botão "Conversa" → campo `div[role="textbox"][aria-placeholder="Mensagem..."]`. Envio confirmado quando
+  cresce o número de nós de texto com o fim da mensagem fora do campo (a conversa não usa `role=row`).
+
+Formatos reais (só estrutura, valores fictícios) em `tests/fixtures/real/`; o site falso dos testes se comporta
+como a página real (é ela que chama a API).
+
+### Resultado da fase 0 (10/12/2026)
+
+- `GET /status` → `session: ok`, `account: incon.vendas`.
+- `GET /followers` → 144 (igual ao cabeçalho do perfil), ~50 s, 12 rolagens do modal.
+- `GET /profiles/<seguidor>` → todos os campos, 9 imagens em data URL, foto de perfil em data URL.
+- `POST /messages` (`fase0-teste-1`, para `oricardohenrique_`) → `enviado`, `thread_id` presente; conferido na tela:
+  uma única mensagem.
+- Nenhum sinal de restrição. Pendente: conferir o eco no canal inconvendas da Evo (passo 7 abaixo).
 
 ## Roteiro da fase 0 (prova no homelab)
 
