@@ -17,6 +17,7 @@ from typing import Any, Awaitable, Callable
 
 from . import selectors as S
 from .config import Settings
+from .direct import DirectMessage, DirectThread, parse_thread_page, parse_threads
 from .pace import Pacer, typing_plan
 from .port import (
     MOTIVO_LOGIN,
@@ -29,6 +30,9 @@ from .port import (
     SendResult,
     SessionBlocked,
     SessionCheck,
+    ThreadHistory,
+    ThreadNotFound,
+    ThreadsResult,
 )
 
 log = logging.getLogger("instagram_gateway.browser")
@@ -493,6 +497,178 @@ class PlaywrightBrowser:
             await asyncio.sleep(0.4)
         await self._detect_page_block(page)
         raise BrowserUnavailable("perfil_indisponivel")
+
+    # ---- Direct: leitura (nada é digitado) ---------------------------------------------------------------------------
+    def _gql_filter(self, names: tuple[str, ...]) -> Callable[[Any], bool]:
+        return lambda r: any(p in r.url for p in S.GRAPHQL_PATH_PARTS) and gql_name(r) in names
+
+    async def _read_inbox_pages(self, page, got: list, start: int, add: Callable[[list[DirectThread]], bool],
+                                max_pages: int | None = None) -> tuple[int, bool, str | None]:
+        """Lê as páginas da caixa de entrada que a própria página dispara, rolando a lista. `add` recebe as conversas
+        de cada página e devolve True para parar (achou o que queria / teto). Retorna (próximo índice, completa, motivo)."""
+        done, stalls, pages = start, 0, 0
+        while True:
+            if not await self._wait_for(got, done + 1, S.INBOX_RESPONSE_WAIT_S):
+                await self._detect_page_block(page)
+                if pages == 0:
+                    raise BrowserUnavailable("caixa_de_entrada_indisponivel")
+                stalls += 1
+                if stalls >= S.THREADS_STALL_SCROLLS:
+                    log.warning("direct: lista de conversas parou de carregar após %d páginas", pages)
+                    return done, False, INCOMPLETO_PAGINACAO
+                await page.evaluate(S.THREAD_LIST_SCROLL_JS)
+                continue
+            stalls = 0
+            data = await self._read_json(got[done])
+            done += 1
+            if gql_name(got[done - 1]) not in S.GQL_INBOX:
+                continue
+            threads, has_next = parse_threads(data)
+            pages += 1
+            if add(threads):
+                return done, has_next is False, None if has_next is False else INCOMPLETO_TETO
+            if has_next is False:
+                return done, True, None
+            if max_pages is not None and pages >= max_pages:
+                return done, False, INCOMPLETO_TETO
+            await self.pacer.between_pages()
+            await self._detect_page_block(page)
+            if not await page.evaluate(S.THREAD_LIST_SCROLL_JS):
+                raise BrowserUnavailable("lista_conversas_ausente")
+
+    async def _read_requests(self, page, got: list) -> list[DirectThread] | None:
+        """Solicitações de mensagem (pasta PENDING): uma página, sem aceitar nada. None = não carregou."""
+        start = len(got)
+        await self._goto(page, S.REQUESTS_PATH)
+        deadline = time.monotonic() + S.INBOX_RESPONSE_WAIT_S
+        while time.monotonic() < deadline:
+            for r in got[start:]:
+                if gql_name(r) in S.GQL_REQUESTS:
+                    threads, _ = parse_threads(await self._read_json(r))
+                    for t in threads:
+                        t.folder = "PENDING"
+                    return threads
+            await asyncio.sleep(0.3)
+        await self._detect_page_block(page)
+        return None
+
+    async def list_threads(self, max_threads: int) -> ThreadsResult:
+        """Conversas existentes: abre a caixa de entrada, rola a lista (a página busca as próximas) e lê as
+        solicitações. Não abre nenhuma conversa."""
+        page = await self._work_page()
+        got, stop = self._collect(page, self._gql_filter(S.GQL_INBOX + S.GQL_REQUESTS))
+        found: dict[str, DirectThread] = {}
+
+        def add(threads: list[DirectThread]) -> bool:
+            for t in threads:
+                found.setdefault(t.thread_id or t.thread_key or t.username, t)
+            return len(found) >= max_threads
+
+        try:
+            await self._goto(page, S.INBOX_PATH)
+            _, complete, motivo = await self._read_inbox_pages(page, got, 0, add)
+            if len(found) < max_threads:
+                await self.pacer.between_actions()
+                requests = await self._read_requests(page, got)
+                if requests is None:
+                    complete, motivo = False, motivo or "solicitacoes_nao_lidas"
+                else:
+                    add(requests)
+        finally:
+            stop()
+        items = list(found.values())[:max_threads]
+        log.info("direct: %d conversas lidas (completo=%s)", len(items), complete)
+        return ThreadsResult(items, complete=complete, motivo=None if complete else motivo)
+
+    async def _find_thread_key(self, page, got: list, username: str) -> str | None:
+        """Sem thread_key: procura a conversa na caixa de entrada (primeiras páginas) e nas solicitações."""
+        hit: list[str] = []
+
+        def add(threads: list[DirectThread]) -> bool:
+            for t in threads:
+                if not t.is_group and t.username == username and t.thread_key:
+                    hit.append(t.thread_key)
+            return bool(hit)
+
+        await self._goto(page, S.INBOX_PATH)
+        await self._read_inbox_pages(page, got, 0, add, max_pages=S.FIND_THREAD_MAX_PAGES)
+        if hit:
+            return hit[0]
+        await self.pacer.between_actions()
+        for t in await self._read_requests(page, got) or []:
+            if not t.is_group and t.username == username and t.thread_key:
+                return t.thread_key
+        return None
+
+    async def read_thread(self, username: str, thread_key: str | None, limit: int) -> ThreadHistory:
+        """Abre a conversa (/direct/t/<thread_key>/) e lê as mensagens que a página carrega; rola para cima (roda do
+        mouse) para a página buscar as mais antigas, até `limit` ou o início. Abrir marca a conversa como vista."""
+        page = await self._work_page()
+        got, stop = self._collect(page, self._gql_filter(S.GQL_THREAD + S.GQL_INBOX + S.GQL_REQUESTS))
+        try:
+            key = thread_key or await self._find_thread_key(page, got, username)
+            if not key:
+                raise ThreadNotFound()
+            start = len(got)
+            await self._goto(page, S.THREAD_PATH.format(thread_key=key))
+            detail, idx = None, start
+            deadline = time.monotonic() + S.PROFILE_RESPONSE_TIMEOUT_S
+            while detail is None and time.monotonic() < deadline:
+                for r in got[idx:]:
+                    idx += 1
+                    if gql_name(r) != S.GQL_THREAD[0]:
+                        continue
+                    p = parse_thread_page(await self._read_json(r))
+                    if p and username in p.usernames and p.thread_key in (None, key):
+                        detail = p
+                        break
+                if detail is None:
+                    await asyncio.sleep(0.3)
+            if detail is None:
+                await self._detect_page_block(page)
+                if thread_key:
+                    raise ThreadNotFound()  # thread_key de outra pessoa ou conversa apagada
+                raise BrowserUnavailable("conversa_indisponivel")
+            msgs: dict[str, DirectMessage] = {m.id: m for m in detail.messages}
+            has_older, stalls, seen = detail.has_older, 0, len(got)
+            while has_older and len(msgs) < limit and stalls < S.THREAD_STALL_SCROLLS:
+                await self.pacer.between_pages()
+                await self._detect_page_block(page)
+                pane = await page.evaluate(S.MESSAGE_PANE_JS)
+                if not pane:
+                    break
+                await page.mouse.move(pane["x"], pane["y"], steps=self.pacer.rng.randint(5, 12))
+                for _ in range(6):
+                    await page.mouse.wheel(0, -900)
+                    await asyncio.sleep(0.25)
+                # todas as páginas antigas que chegaram (uma rolagem pode disparar mais de uma)
+                got_older = False
+                wait_until = time.monotonic() + S.THREAD_OLDER_WAIT_S
+                while time.monotonic() < wait_until:
+                    for r in got[seen:]:
+                        seen += 1
+                        if gql_name(r) != S.GQL_THREAD[1]:
+                            continue
+                        p = parse_thread_page(await self._read_json(r), detail.viewer)
+                        if p and p.thread_internal_id == detail.thread_internal_id:
+                            got_older = True
+                            for m in p.messages:
+                                msgs.setdefault(m.id, m)
+                            has_older = p.has_older
+                    if got_older:
+                        await asyncio.sleep(0.5)  # outra página da mesma rolagem pode estar chegando
+                        if not any(gql_name(r) == S.GQL_THREAD[1] for r in got[seen:]):
+                            break
+                    else:
+                        await asyncio.sleep(0.3)
+                stalls = 0 if got_older else stalls + 1
+        finally:
+            stop()
+        ordered = sorted(msgs.values(), key=lambda m: (m.timestamp_ms, m.id))
+        trimmed = len(ordered) > limit
+        log.info("direct: conversa lida (%d mensagens, completa=%s)", min(len(ordered), limit), not has_older and not trimmed)
+        return ThreadHistory(username=username, thread_key=key, messages=ordered[-limit:],
+                             complete=not has_older and not trimmed, opened=True)
 
     async def send_message(self, username: str, text: str, before_send: Callable[[], Awaitable[None]]) -> SendResult:
         page = await self._work_page()

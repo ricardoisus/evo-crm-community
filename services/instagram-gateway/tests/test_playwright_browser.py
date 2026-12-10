@@ -230,3 +230,77 @@ async def test_ponta_a_ponta_http_com_navegador_real(pw_settings, site, pw):
         r = await c.post("/messages", json={**body, "idempotency_key": "fase0-2"})
         assert r.status_code == 423 and r.json()["motivo"] == "checkpoint"
     store.close()
+
+
+# ---- Direct: leitura (nada é digitado) -----------------------------------------------------------------------------
+async def test_lista_conversas_rolando_a_caixa_de_entrada_e_solicitacoes(pw, site):
+    res = await pw.list_threads(1000)
+    assert res.complete is True and res.motivo is None
+    names = [t.username for t in res.items]
+    assert names[:12] == [f"pessoa{i:02d}" for i in range(12)]  # 3 páginas de 5, na ordem da caixa
+    pend = [t for t in res.items if t.folder == "PENDING"]
+    assert [t.username for t in pend] == ["pedido.novo"]
+    assert all(t.thread_key for t in res.items)
+    assert site.sent == []
+    assert not [c for c in site.api_calls if not c.startswith("graphql:")]  # nenhuma chamada fabricada
+
+
+async def test_lista_conversas_com_teto(pw, site):
+    res = await pw.list_threads(7)
+    assert len(res.items) == 7 and res.complete is False and res.motivo == "teto_atingido"
+
+
+async def test_historico_pelo_thread_key_com_mensagens_antigas(pw, site):
+    t = site.threads[3]
+    t["messages"] = [("saida" if i % 2 else "entrada", "texto", f"msg {i}") for i in range(45)]
+    t["messages"][10] = ("entrada", "audio", "")
+    t["messages"][11] = ("entrada", "whatsapp", "47 99999-0000")
+    h = await pw.read_thread("pessoa03", t["thread_key"], 50)
+    assert h.complete is True and h.opened is True and h.thread_key == t["thread_key"]
+    assert len(h.messages) == 45
+    assert [m.text for m in h.messages][:3] == ["msg 0", "msg 1", "msg 2"]  # do mais antigo ao mais novo
+    assert h.messages[0].direction == "entrada" and h.messages[1].direction == "saida"
+    assert h.messages[10].kind == "audio" and h.messages[10].text.startswith("[áudio")
+    assert "47 99999-0000" in h.messages[11].text
+    assert site.sent == [] and "graphql:IGDMessageListOffMsysQuery" in site.api_calls
+
+
+async def test_historico_limitado_as_ultimas(pw, site):
+    t = site.threads[1]
+    t["messages"] = [("entrada", "texto", f"m{i}") for i in range(30)]
+    h = await pw.read_thread("pessoa01", t["thread_key"], 10)
+    assert [m.text for m in h.messages] == [f"m{i}" for i in range(20, 30)] and h.complete is False
+
+
+async def test_historico_sem_thread_key_procura_na_caixa_e_nas_solicitacoes(pw, site):
+    h = await pw.read_thread("pessoa08", None, 50)
+    assert h.thread_key == site.threads[8]["thread_key"] and [m.text for m in h.messages] == ["Oi pessoa 8", "Resposta 8"]
+    h2 = await pw.read_thread("pedido.novo", None, 50)
+    assert h2.thread_key == "777001" and h2.messages[0].direction == "entrada"
+
+
+async def test_historico_sem_conversa(pw, site):
+    from instagram_gateway.port import ThreadNotFound
+    with pytest.raises(ThreadNotFound):
+        await pw.read_thread("ninguem", None, 50)
+    with pytest.raises(ThreadNotFound):
+        await pw.read_thread("pessoa02", site.threads[5]["thread_key"], 50)  # thread_key de outra pessoa
+
+
+async def test_rota_threads_pelo_navegador(pw_settings, site):
+    store = Store(pw_settings.db_path)
+    b = PlaywrightBrowser(pw_settings)
+    app = create_app(pw_settings, b, store)
+    try:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://gw", headers=AUTH) as c:
+            assert (await c.get("/status")).json()["session"] == "ok"
+            r = await c.get("/threads")
+            assert r.status_code == 200 and r.json()["count"] == 13 and r.json()["complete"] is True
+            r = await c.get(f"/threads/pessoa04?thread_key={site.threads[4]['thread_key']}&limit=5")
+            body = r.json()
+            assert r.status_code == 200 and body["count"] == 2 and body["messages"][1]["direction"] == "entrada"
+            assert set(body["messages"][0]) == {"id", "direction", "kind", "text", "sent_at"}
+            assert (await c.get("/threads/ninguem")).status_code == 404
+    finally:
+        await b.close()
+        store.close()

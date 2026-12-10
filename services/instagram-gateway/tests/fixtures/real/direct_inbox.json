@@ -1,0 +1,2188 @@
+{
+ "data": {
+  "get_slide_mailbox_for_iris_subscription": {
+   "__typename": "SlideMailbox",
+   "iris_inactive_subscription_uq_seq_id": "1001",
+   "threads_by_folder": {
+    "edges": [
+     {
+      "node": {
+       "as_ig_direct_thread": {
+        "id": "1000000000000002",
+        "folder": "PRIMARY",
+        "last_activity_timestamp_ms": "1762360968742",
+        "thread_key": "100000000000003",
+        "thread_subtype": "IG_BUSINESS_ACCOUNT_ONE_TO_ONE",
+        "thread_fbid": "1000000000000002",
+        "is_group": false,
+        "system_folder": "INBOX",
+        "users": [
+         {
+          "id": "10000004",
+          "friendship_status": {
+           "blocking": false,
+           "is_restricted": false
+          },
+          "supervision_info": null,
+          "interop_messaging_user_fbid": "100000000000003",
+          "full_name": "Pessoa 5",
+          "ai_agent_type": null,
+          "username": "pessoa.6",
+          "is_verified": false,
+          "aigm_account_label_info": {
+           "attribution_label_text": null,
+           "is_auto_detected": false,
+           "is_enabled": false,
+           "is_manually_enabled": false
+          },
+          "profile_pic_url": "https://example.invalid/7",
+          "latest_reel_media": null,
+          "latest_besties_reel_media": null,
+          "reel_media_seen_timestamp": null
+         }
+        ],
+        "marked_as_unread": false,
+        "slide_read_receipts": [
+         {
+          "participant_fbid": "10000000000000008",
+          "watermark_timestamp_ms": "1762360968742"
+         }
+        ],
+        "is_pin": false,
+        "thread_label": 0,
+        "input_mode": 0,
+        "viewer_id": "10000000009",
+        "nicknames": [],
+        "thread_id": "100000000000000000000000000000000000010",
+        "slide_messages": {
+         "edges": [
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1762360968742",
+            "id": "mid.$exemplo11",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 12",
+            "igd_snippet": "texto de exemplo 13",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 12"
+            }
+           },
+           "cursor": "x14"
+          },
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1762360958687",
+            "id": "mid.$exemplo15",
+            "__typename": "SlideMessage",
+            "content_type": "IG_DETECTED_OUTCOMES_XMAT",
+            "text_body": null,
+            "igd_snippet": "",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageAdminText"
+            }
+           },
+           "cursor": "x16"
+          },
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1762360953720",
+            "id": "mid.$exemplo17",
+            "__typename": "SlideMessage",
+            "content_type": "IG_DETECTED_OUTCOMES_XMAT",
+            "text_body": null,
+            "igd_snippet": "",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageAdminText"
+            }
+           },
+           "cursor": "x18"
+          },
+          {
+           "node": {
+            "sender_fbid": "100000000000003",
+            "timestamp_ms": "1762360952688",
+            "id": "mid.$exemplo19",
+            "__typename": "SlideMessage",
+            "content_type": "WHATS_APP_NUMBER_SHARE_XMA",
+            "text_body": "",
+            "igd_snippet": "texto de exemplo 20",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageXMAContent"
+            }
+           },
+           "cursor": "x21"
+          },
+          {
+           "node": {
+            "sender_fbid": "100000000000003",
+            "timestamp_ms": "1762360952480",
+            "id": "mid.$exemplo22",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 23",
+            "igd_snippet": "texto de exemplo 23",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 23"
+            }
+           },
+           "cursor": "x24"
+          }
+         ],
+         "page_info": {
+          "end_cursor": "x25",
+          "has_next_page": true
+         }
+        },
+        "thread_title": "Pessoa 5",
+        "usersWithoutViewer": [
+         {
+          "is_internal_user": null,
+          "id": "10000004"
+         }
+        ],
+        "viewer": {
+         "id": "10000000009",
+         "interop_messaging_user_fbid": "10000000000000008",
+         "profile_pic_url": "https://example.invalid/26"
+        },
+        "thread_image_url": null,
+        "messaging_folder_tag": "INBOX",
+        "ig_direct_event": null,
+        "is_muted": false,
+        "takedown_data": null
+       },
+       "id": "1000000000000002",
+       "__typename": "SlideThread"
+      },
+      "cursor": "x27"
+     },
+     {
+      "node": {
+       "as_ig_direct_thread": {
+        "id": "10000000000000028",
+        "folder": "PRIMARY",
+        "last_activity_timestamp_ms": "1762359510244",
+        "thread_key": "100000000000029",
+        "thread_subtype": "IG_BUSINESS_ACCOUNT_ONE_TO_ONE",
+        "thread_fbid": "10000000000000028",
+        "is_group": false,
+        "system_folder": "INBOX",
+        "users": [
+         {
+          "id": "1000000030",
+          "friendship_status": {
+           "blocking": false,
+           "is_restricted": false
+          },
+          "supervision_info": null,
+          "interop_messaging_user_fbid": "100000000000029",
+          "full_name": "Pessoa 31",
+          "ai_agent_type": null,
+          "username": "pessoa.32",
+          "is_verified": false,
+          "aigm_account_label_info": {
+           "attribution_label_text": null,
+           "is_auto_detected": false,
+           "is_enabled": false,
+           "is_manually_enabled": false
+          },
+          "profile_pic_url": "https://example.invalid/33",
+          "latest_reel_media": null,
+          "latest_besties_reel_media": null,
+          "reel_media_seen_timestamp": null
+         }
+        ],
+        "marked_as_unread": false,
+        "slide_read_receipts": [
+         {
+          "participant_fbid": "10000000000000008",
+          "watermark_timestamp_ms": "1762359530284"
+         }
+        ],
+        "is_pin": false,
+        "thread_label": 0,
+        "input_mode": 0,
+        "viewer_id": "10000000009",
+        "nicknames": [],
+        "thread_id": "100000000000000000000000000000000000034",
+        "slide_messages": {
+         "edges": [
+          {
+           "node": {
+            "sender_fbid": "100000000000029",
+            "timestamp_ms": "1762359510244",
+            "id": "mid.$exemplo35",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 36",
+            "igd_snippet": "texto de exemplo 36",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 36"
+            }
+           },
+           "cursor": "x37"
+          },
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1761837117632",
+            "id": "mid.$exemplo38",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 39",
+            "igd_snippet": "texto de exemplo 40",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 39"
+            }
+           },
+           "cursor": "x41"
+          },
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1761837100606",
+            "id": "mid.$exemplo42",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 43",
+            "igd_snippet": "texto de exemplo 44",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 43"
+            }
+           },
+           "cursor": "x45"
+          },
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1761589613618",
+            "id": "mid.$exemplo46",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 47",
+            "igd_snippet": "texto de exemplo 48",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 47"
+            }
+           },
+           "cursor": "x49"
+          },
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1761589515343",
+            "id": "mid.$exemplo50",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 51",
+            "igd_snippet": "texto de exemplo 52",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 51"
+            }
+           },
+           "cursor": "x53"
+          }
+         ],
+         "page_info": {
+          "end_cursor": "x54",
+          "has_next_page": false
+         }
+        },
+        "thread_title": "Pessoa 31",
+        "usersWithoutViewer": [
+         {
+          "is_internal_user": null,
+          "id": "1000000030"
+         }
+        ],
+        "viewer": {
+         "id": "10000000009",
+         "interop_messaging_user_fbid": "10000000000000008",
+         "profile_pic_url": "https://example.invalid/26"
+        },
+        "thread_image_url": null,
+        "messaging_folder_tag": "INBOX",
+        "ig_direct_event": null,
+        "is_muted": false,
+        "takedown_data": null
+       },
+       "id": "10000000000000028",
+       "__typename": "SlideThread"
+      },
+      "cursor": "x55"
+     },
+     {
+      "node": {
+       "as_ig_direct_thread": {
+        "id": "1000000000000056",
+        "folder": "PRIMARY",
+        "last_activity_timestamp_ms": "1762359223198",
+        "thread_key": "10000000000000057",
+        "thread_subtype": "IG_BUSINESS_ACCOUNT_ONE_TO_ONE",
+        "thread_fbid": "1000000000000056",
+        "is_group": false,
+        "system_folder": "INBOX",
+        "users": [
+         {
+          "id": "10000000058",
+          "friendship_status": {
+           "blocking": false,
+           "is_restricted": false
+          },
+          "supervision_info": null,
+          "interop_messaging_user_fbid": "10000000000000057",
+          "full_name": "Pessoa 59",
+          "ai_agent_type": null,
+          "username": "pessoa.60",
+          "is_verified": false,
+          "aigm_account_label_info": {
+           "attribution_label_text": null,
+           "is_auto_detected": false,
+           "is_enabled": false,
+           "is_manually_enabled": false
+          },
+          "profile_pic_url": "https://example.invalid/61",
+          "latest_reel_media": 0,
+          "latest_besties_reel_media": 0,
+          "reel_media_seen_timestamp": null
+         }
+        ],
+        "marked_as_unread": false,
+        "slide_read_receipts": [
+         {
+          "participant_fbid": "10000000000000057",
+          "watermark_timestamp_ms": "1762359223199"
+         },
+         {
+          "participant_fbid": "10000000000000008",
+          "watermark_timestamp_ms": "1762359223198"
+         }
+        ],
+        "is_pin": false,
+        "thread_label": 0,
+        "input_mode": 0,
+        "viewer_id": "10000000009",
+        "nicknames": [],
+        "thread_id": "100000000000000000000000000000000000062",
+        "slide_messages": {
+         "edges": [
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1762359223198",
+            "id": "mid.$exemplo63",
+            "__typename": "SlideMessage",
+            "content_type": "AUDIOS",
+            "text_body": "",
+            "igd_snippet": "texto de exemplo 64",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageAudiosContent"
+            }
+           },
+           "cursor": "x65"
+          }
+         ],
+         "page_info": {
+          "end_cursor": "x66",
+          "has_next_page": false
+         }
+        },
+        "thread_title": "Pessoa 59",
+        "usersWithoutViewer": [
+         {
+          "is_internal_user": null,
+          "id": "10000000058"
+         }
+        ],
+        "viewer": {
+         "id": "10000000009",
+         "interop_messaging_user_fbid": "10000000000000008",
+         "profile_pic_url": "https://example.invalid/26"
+        },
+        "thread_image_url": null,
+        "messaging_folder_tag": "INBOX",
+        "ig_direct_event": null,
+        "is_muted": false,
+        "takedown_data": null
+       },
+       "id": "1000000000000056",
+       "__typename": "SlideThread"
+      },
+      "cursor": "x67"
+     },
+     {
+      "node": {
+       "as_ig_direct_thread": {
+        "id": "1000000000000068",
+        "folder": "PRIMARY",
+        "last_activity_timestamp_ms": "1762358926449",
+        "thread_key": "10000000000000069",
+        "thread_subtype": "IG_BUSINESS_ACCOUNT_ONE_TO_ONE",
+        "thread_fbid": "1000000000000068",
+        "is_group": false,
+        "system_folder": "INBOX",
+        "users": [
+         {
+          "id": "10000000070",
+          "friendship_status": {
+           "blocking": false,
+           "is_restricted": false
+          },
+          "supervision_info": null,
+          "interop_messaging_user_fbid": "10000000000000069",
+          "full_name": "Pessoa 71",
+          "ai_agent_type": null,
+          "username": "pessoa.72",
+          "is_verified": false,
+          "aigm_account_label_info": {
+           "attribution_label_text": "x73",
+           "is_auto_detected": false,
+           "is_enabled": true,
+           "is_manually_enabled": true
+          },
+          "profile_pic_url": "https://example.invalid/74",
+          "latest_reel_media": 0,
+          "latest_besties_reel_media": 0,
+          "reel_media_seen_timestamp": null
+         }
+        ],
+        "marked_as_unread": false,
+        "slide_read_receipts": [
+         {
+          "participant_fbid": "10000000000000008",
+          "watermark_timestamp_ms": "1762358926449"
+         }
+        ],
+        "is_pin": false,
+        "thread_label": 0,
+        "input_mode": 0,
+        "viewer_id": "10000000009",
+        "nicknames": [],
+        "thread_id": "100000000000000000000000000000000000075",
+        "slide_messages": {
+         "edges": [
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1762358926449",
+            "id": "mid.$exemplo76",
+            "__typename": "SlideMessage",
+            "content_type": "AUDIOS",
+            "text_body": "",
+            "igd_snippet": "texto de exemplo 64",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageAudiosContent"
+            }
+           },
+           "cursor": "x77"
+          }
+         ],
+         "page_info": {
+          "end_cursor": "x78",
+          "has_next_page": false
+         }
+        },
+        "thread_title": "Pessoa 71",
+        "usersWithoutViewer": [
+         {
+          "is_internal_user": null,
+          "id": "10000000070"
+         }
+        ],
+        "viewer": {
+         "id": "10000000009",
+         "interop_messaging_user_fbid": "10000000000000008",
+         "profile_pic_url": "https://example.invalid/26"
+        },
+        "thread_image_url": null,
+        "messaging_folder_tag": "INBOX",
+        "ig_direct_event": null,
+        "is_muted": false,
+        "takedown_data": null
+       },
+       "id": "1000000000000068",
+       "__typename": "SlideThread"
+      },
+      "cursor": "x79"
+     },
+     {
+      "node": {
+       "as_ig_direct_thread": {
+        "id": "100000000000080",
+        "folder": "PRIMARY",
+        "last_activity_timestamp_ms": "1762354389147",
+        "thread_key": "10000000000000081",
+        "thread_subtype": "IG_BUSINESS_ACCOUNT_ONE_TO_ONE",
+        "thread_fbid": "100000000000080",
+        "is_group": false,
+        "system_folder": "INBOX",
+        "users": [
+         {
+          "id": "10000000082",
+          "friendship_status": {
+           "blocking": false,
+           "is_restricted": false
+          },
+          "supervision_info": null,
+          "interop_messaging_user_fbid": "10000000000000081",
+          "full_name": "Pessoa 83",
+          "ai_agent_type": null,
+          "username": "pessoa.84",
+          "is_verified": false,
+          "aigm_account_label_info": {
+           "attribution_label_text": null,
+           "is_auto_detected": false,
+           "is_enabled": false,
+           "is_manually_enabled": false
+          },
+          "profile_pic_url": "https://example.invalid/85",
+          "latest_reel_media": 0,
+          "latest_besties_reel_media": 0,
+          "reel_media_seen_timestamp": null
+         }
+        ],
+        "marked_as_unread": false,
+        "slide_read_receipts": [
+         {
+          "participant_fbid": "10000000000000081",
+          "watermark_timestamp_ms": "1762305011830"
+         },
+         {
+          "participant_fbid": "10000000000000008",
+          "watermark_timestamp_ms": "1762354389147"
+         }
+        ],
+        "is_pin": false,
+        "thread_label": 0,
+        "input_mode": 0,
+        "viewer_id": "10000000009",
+        "nicknames": [],
+        "thread_id": "100000000000000000000000000000000000086",
+        "slide_messages": {
+         "edges": [
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1762354389147",
+            "id": "mid.$exemplo87",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 88",
+            "igd_snippet": "texto de exemplo 89",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 88"
+            }
+           },
+           "cursor": "x90"
+          },
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1762305011829",
+            "id": "mid.$exemplo91",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 92",
+            "igd_snippet": "texto de exemplo 93",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 92"
+            }
+           },
+           "cursor": "x94"
+          },
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1762298080402",
+            "id": "mid.$exemplo95",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 96",
+            "igd_snippet": "texto de exemplo 97",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 96"
+            }
+           },
+           "cursor": "x98"
+          },
+          {
+           "node": {
+            "sender_fbid": "10000000000000081",
+            "timestamp_ms": "1762292433324",
+            "id": "mid.$exemplo99",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 100",
+            "igd_snippet": "texto de exemplo 100",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 100"
+            }
+           },
+           "cursor": "x101"
+          },
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1762292402837",
+            "id": "mid.$exemplo102",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 103",
+            "igd_snippet": "texto de exemplo 104",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 103"
+            }
+           },
+           "cursor": "x105"
+          }
+         ],
+         "page_info": {
+          "end_cursor": "x106",
+          "has_next_page": true
+         }
+        },
+        "thread_title": "Pessoa 83",
+        "usersWithoutViewer": [
+         {
+          "is_internal_user": null,
+          "id": "10000000082"
+         }
+        ],
+        "viewer": {
+         "id": "10000000009",
+         "interop_messaging_user_fbid": "10000000000000008",
+         "profile_pic_url": "https://example.invalid/26"
+        },
+        "thread_image_url": null,
+        "messaging_folder_tag": "INBOX",
+        "ig_direct_event": null,
+        "is_muted": false,
+        "takedown_data": null
+       },
+       "id": "100000000000080",
+       "__typename": "SlideThread"
+      },
+      "cursor": "x107"
+     },
+     {
+      "node": {
+       "as_ig_direct_thread": {
+        "id": "100000000000108",
+        "folder": "PRIMARY",
+        "last_activity_timestamp_ms": "1762348667801",
+        "thread_key": "100000000000109",
+        "thread_subtype": "IG_BUSINESS_ACCOUNT_ONE_TO_ONE",
+        "thread_fbid": "100000000000108",
+        "is_group": false,
+        "system_folder": "INBOX",
+        "users": [
+         {
+          "id": "1000000110",
+          "friendship_status": {
+           "blocking": false,
+           "is_restricted": false
+          },
+          "supervision_info": null,
+          "interop_messaging_user_fbid": "100000000000109",
+          "full_name": "Pessoa 111",
+          "ai_agent_type": null,
+          "username": "pessoa.112",
+          "is_verified": false,
+          "aigm_account_label_info": {
+           "attribution_label_text": null,
+           "is_auto_detected": false,
+           "is_enabled": false,
+           "is_manually_enabled": false
+          },
+          "profile_pic_url": "https://example.invalid/113",
+          "latest_reel_media": 0,
+          "latest_besties_reel_media": 0,
+          "reel_media_seen_timestamp": null
+         }
+        ],
+        "marked_as_unread": false,
+        "slide_read_receipts": [
+         {
+          "participant_fbid": "10000000000000008",
+          "watermark_timestamp_ms": "1762348667801"
+         }
+        ],
+        "is_pin": false,
+        "thread_label": 0,
+        "input_mode": 0,
+        "viewer_id": "10000000009",
+        "nicknames": [],
+        "thread_id": "100000000000000000000000000000000000114",
+        "slide_messages": {
+         "edges": [
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1762348667801",
+            "id": "mid.$exemplo115",
+            "__typename": "SlideMessage",
+            "content_type": "AUDIOS",
+            "text_body": "",
+            "igd_snippet": "texto de exemplo 64",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageAudiosContent"
+            }
+           },
+           "cursor": "x116"
+          }
+         ],
+         "page_info": {
+          "end_cursor": "x117",
+          "has_next_page": false
+         }
+        },
+        "thread_title": "Pessoa 111",
+        "usersWithoutViewer": [
+         {
+          "is_internal_user": null,
+          "id": "1000000110"
+         }
+        ],
+        "viewer": {
+         "id": "10000000009",
+         "interop_messaging_user_fbid": "10000000000000008",
+         "profile_pic_url": "https://example.invalid/26"
+        },
+        "thread_image_url": null,
+        "messaging_folder_tag": "INBOX",
+        "ig_direct_event": null,
+        "is_muted": false,
+        "takedown_data": null
+       },
+       "id": "100000000000108",
+       "__typename": "SlideThread"
+      },
+      "cursor": "x118"
+     },
+     {
+      "node": {
+       "as_ig_direct_thread": {
+        "id": "1000000000000119",
+        "folder": "PRIMARY",
+        "last_activity_timestamp_ms": "1762348577535",
+        "thread_key": "100000000000120",
+        "thread_subtype": "IG_BUSINESS_ACCOUNT_ONE_TO_ONE",
+        "thread_fbid": "1000000000000119",
+        "is_group": false,
+        "system_folder": "INBOX",
+        "users": [
+         {
+          "id": "10000000121",
+          "friendship_status": {
+           "blocking": false,
+           "is_restricted": false
+          },
+          "supervision_info": null,
+          "interop_messaging_user_fbid": "100000000000120",
+          "full_name": "Pessoa 122",
+          "ai_agent_type": null,
+          "username": "pessoa.123",
+          "is_verified": false,
+          "aigm_account_label_info": {
+           "attribution_label_text": null,
+           "is_auto_detected": false,
+           "is_enabled": false,
+           "is_manually_enabled": false
+          },
+          "profile_pic_url": "https://example.invalid/124",
+          "latest_reel_media": 0,
+          "latest_besties_reel_media": 0,
+          "reel_media_seen_timestamp": null
+         }
+        ],
+        "marked_as_unread": false,
+        "slide_read_receipts": [
+         {
+          "participant_fbid": "100000000000120",
+          "watermark_timestamp_ms": "1762348577536"
+         },
+         {
+          "participant_fbid": "10000000000000008",
+          "watermark_timestamp_ms": "1762348577535"
+         }
+        ],
+        "is_pin": false,
+        "thread_label": 0,
+        "input_mode": 0,
+        "viewer_id": "10000000009",
+        "nicknames": [],
+        "thread_id": "100000000000000000000000000000000000125",
+        "slide_messages": {
+         "edges": [
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1762348577535",
+            "id": "mid.$exemplo126",
+            "__typename": "SlideMessage",
+            "content_type": "AUDIOS",
+            "text_body": "",
+            "igd_snippet": "texto de exemplo 64",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageAudiosContent"
+            }
+           },
+           "cursor": "x127"
+          }
+         ],
+         "page_info": {
+          "end_cursor": "x128",
+          "has_next_page": false
+         }
+        },
+        "thread_title": "Pessoa 122",
+        "usersWithoutViewer": [
+         {
+          "is_internal_user": null,
+          "id": "10000000121"
+         }
+        ],
+        "viewer": {
+         "id": "10000000009",
+         "interop_messaging_user_fbid": "10000000000000008",
+         "profile_pic_url": "https://example.invalid/26"
+        },
+        "thread_image_url": null,
+        "messaging_folder_tag": "INBOX",
+        "ig_direct_event": null,
+        "is_muted": false,
+        "takedown_data": null
+       },
+       "id": "1000000000000119",
+       "__typename": "SlideThread"
+      },
+      "cursor": "x129"
+     },
+     {
+      "node": {
+       "as_ig_direct_thread": {
+        "id": "1000000000000130",
+        "folder": "PRIMARY",
+        "last_activity_timestamp_ms": "1762348443936",
+        "thread_key": "100000000000131",
+        "thread_subtype": "IG_BUSINESS_ACCOUNT_ONE_TO_ONE",
+        "thread_fbid": "1000000000000130",
+        "is_group": false,
+        "system_folder": "INBOX",
+        "users": [
+         {
+          "id": "100000132",
+          "friendship_status": {
+           "blocking": false,
+           "is_restricted": false
+          },
+          "supervision_info": null,
+          "interop_messaging_user_fbid": "100000000000131",
+          "full_name": "Pessoa 133",
+          "ai_agent_type": null,
+          "username": "pessoa.134",
+          "is_verified": false,
+          "aigm_account_label_info": {
+           "attribution_label_text": null,
+           "is_auto_detected": false,
+           "is_enabled": false,
+           "is_manually_enabled": false
+          },
+          "profile_pic_url": "https://example.invalid/135",
+          "latest_reel_media": 0,
+          "latest_besties_reel_media": 0,
+          "reel_media_seen_timestamp": null
+         }
+        ],
+        "marked_as_unread": false,
+        "slide_read_receipts": [
+         {
+          "participant_fbid": "100000000000131",
+          "watermark_timestamp_ms": "1761857155340"
+         },
+         {
+          "participant_fbid": "10000000000000008",
+          "watermark_timestamp_ms": "1762348443936"
+         }
+        ],
+        "is_pin": false,
+        "thread_label": 0,
+        "input_mode": 0,
+        "viewer_id": "10000000009",
+        "nicknames": [],
+        "thread_id": "100000000000000000000000000000000000136",
+        "slide_messages": {
+         "edges": [
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1762348443936",
+            "id": "mid.$exemplo137",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 138",
+            "igd_snippet": "texto de exemplo 139",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 138"
+            }
+           },
+           "cursor": "x140"
+          },
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1762348437516",
+            "id": "mid.$exemplo141",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 142",
+            "igd_snippet": "texto de exemplo 143",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 142"
+            }
+           },
+           "cursor": "x144"
+          },
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1762088260155",
+            "id": "mid.$exemplo145",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 146",
+            "igd_snippet": "texto de exemplo 147",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 146"
+            }
+           },
+           "cursor": "x148"
+          },
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1762087882818",
+            "id": "mid.$exemplo149",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 150",
+            "igd_snippet": "texto de exemplo 151",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 150"
+            }
+           },
+           "cursor": "x152"
+          },
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1762087857934",
+            "id": "mid.$exemplo153",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 154",
+            "igd_snippet": "texto de exemplo 155",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 154"
+            }
+           },
+           "cursor": "x156"
+          }
+         ],
+         "page_info": {
+          "end_cursor": "x157",
+          "has_next_page": true
+         }
+        },
+        "thread_title": "Pessoa 133",
+        "usersWithoutViewer": [
+         {
+          "is_internal_user": null,
+          "id": "100000132"
+         }
+        ],
+        "viewer": {
+         "id": "10000000009",
+         "interop_messaging_user_fbid": "10000000000000008",
+         "profile_pic_url": "https://example.invalid/26"
+        },
+        "thread_image_url": null,
+        "messaging_folder_tag": "INBOX",
+        "ig_direct_event": null,
+        "is_muted": false,
+        "takedown_data": null
+       },
+       "id": "1000000000000130",
+       "__typename": "SlideThread"
+      },
+      "cursor": "x158"
+     }
+    ],
+    "page_info": {
+     "end_cursor": "x159",
+     "has_next_page": true
+    }
+   },
+   "id": "10000000000000008",
+   "threads_by_system_folder_and_ig_inbox_folder": {
+    "edges": [
+     {
+      "node": {
+       "as_ig_direct_thread": {
+        "id": "1000000000000002",
+        "last_activity_timestamp_ms": "1762360968742",
+        "thread_key": "100000000000003",
+        "thread_subtype": "IG_BUSINESS_ACCOUNT_ONE_TO_ONE",
+        "thread_fbid": "1000000000000002",
+        "is_group": false,
+        "system_folder": "INBOX",
+        "users": [
+         {
+          "id": "10000004",
+          "friendship_status": {
+           "blocking": false,
+           "is_restricted": false
+          },
+          "supervision_info": null,
+          "interop_messaging_user_fbid": "100000000000003",
+          "full_name": "Pessoa 5",
+          "ai_agent_type": null,
+          "username": "pessoa.6",
+          "is_verified": false,
+          "aigm_account_label_info": {
+           "attribution_label_text": null,
+           "is_auto_detected": false,
+           "is_enabled": false,
+           "is_manually_enabled": false
+          },
+          "profile_pic_url": "https://example.invalid/7",
+          "latest_reel_media": null,
+          "latest_besties_reel_media": null,
+          "reel_media_seen_timestamp": null
+         }
+        ],
+        "marked_as_unread": false,
+        "slide_read_receipts": [
+         {
+          "participant_fbid": "10000000000000008",
+          "watermark_timestamp_ms": "1762360968742"
+         }
+        ],
+        "is_pin": false,
+        "thread_label": 0,
+        "input_mode": 0,
+        "viewer_id": "10000000009",
+        "nicknames": [],
+        "thread_id": "100000000000000000000000000000000000010",
+        "slide_messages": {
+         "edges": [
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1762360968742",
+            "id": "mid.$exemplo11",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 12",
+            "igd_snippet": "texto de exemplo 13",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 12"
+            }
+           },
+           "cursor": "x160"
+          },
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1762360958687",
+            "id": "mid.$exemplo15",
+            "__typename": "SlideMessage",
+            "content_type": "IG_DETECTED_OUTCOMES_XMAT",
+            "text_body": null,
+            "igd_snippet": "",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageAdminText"
+            }
+           },
+           "cursor": "x161"
+          },
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1762360953720",
+            "id": "mid.$exemplo17",
+            "__typename": "SlideMessage",
+            "content_type": "IG_DETECTED_OUTCOMES_XMAT",
+            "text_body": null,
+            "igd_snippet": "",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageAdminText"
+            }
+           },
+           "cursor": "x162"
+          },
+          {
+           "node": {
+            "sender_fbid": "100000000000003",
+            "timestamp_ms": "1762360952688",
+            "id": "mid.$exemplo19",
+            "__typename": "SlideMessage",
+            "content_type": "WHATS_APP_NUMBER_SHARE_XMA",
+            "text_body": "",
+            "igd_snippet": "texto de exemplo 20",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageXMAContent"
+            }
+           },
+           "cursor": "x163"
+          },
+          {
+           "node": {
+            "sender_fbid": "100000000000003",
+            "timestamp_ms": "1762360952480",
+            "id": "mid.$exemplo22",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 23",
+            "igd_snippet": "texto de exemplo 23",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 23"
+            }
+           },
+           "cursor": "x164"
+          }
+         ],
+         "page_info": {
+          "end_cursor": "x25",
+          "has_next_page": true
+         }
+        },
+        "thread_title": "Pessoa 5",
+        "usersWithoutViewer": [
+         {
+          "is_internal_user": null,
+          "id": "10000004"
+         }
+        ],
+        "viewer": {
+         "id": "10000000009",
+         "interop_messaging_user_fbid": "10000000000000008",
+         "profile_pic_url": "https://example.invalid/26"
+        },
+        "thread_image_url": null,
+        "messaging_folder_tag": "INBOX",
+        "ig_direct_event": null,
+        "is_muted": false,
+        "takedown_data": null,
+        "folder": "PRIMARY"
+       },
+       "id": "1000000000000002",
+       "__typename": "SlideThread"
+      },
+      "cursor": "x165"
+     },
+     {
+      "node": {
+       "as_ig_direct_thread": {
+        "id": "10000000000000028",
+        "last_activity_timestamp_ms": "1762359510244",
+        "thread_key": "100000000000029",
+        "thread_subtype": "IG_BUSINESS_ACCOUNT_ONE_TO_ONE",
+        "thread_fbid": "10000000000000028",
+        "is_group": false,
+        "system_folder": "INBOX",
+        "users": [
+         {
+          "id": "1000000030",
+          "friendship_status": {
+           "blocking": false,
+           "is_restricted": false
+          },
+          "supervision_info": null,
+          "interop_messaging_user_fbid": "100000000000029",
+          "full_name": "Pessoa 31",
+          "ai_agent_type": null,
+          "username": "pessoa.32",
+          "is_verified": false,
+          "aigm_account_label_info": {
+           "attribution_label_text": null,
+           "is_auto_detected": false,
+           "is_enabled": false,
+           "is_manually_enabled": false
+          },
+          "profile_pic_url": "https://example.invalid/33",
+          "latest_reel_media": null,
+          "latest_besties_reel_media": null,
+          "reel_media_seen_timestamp": null
+         }
+        ],
+        "marked_as_unread": false,
+        "slide_read_receipts": [
+         {
+          "participant_fbid": "10000000000000008",
+          "watermark_timestamp_ms": "1762359530284"
+         }
+        ],
+        "is_pin": false,
+        "thread_label": 0,
+        "input_mode": 0,
+        "viewer_id": "10000000009",
+        "nicknames": [],
+        "thread_id": "100000000000000000000000000000000000034",
+        "slide_messages": {
+         "edges": [
+          {
+           "node": {
+            "sender_fbid": "100000000000029",
+            "timestamp_ms": "1762359510244",
+            "id": "mid.$exemplo35",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 36",
+            "igd_snippet": "texto de exemplo 36",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 36"
+            }
+           },
+           "cursor": "x166"
+          },
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1761837117632",
+            "id": "mid.$exemplo38",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 39",
+            "igd_snippet": "texto de exemplo 40",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 39"
+            }
+           },
+           "cursor": "x167"
+          },
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1761837100606",
+            "id": "mid.$exemplo42",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 43",
+            "igd_snippet": "texto de exemplo 44",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 43"
+            }
+           },
+           "cursor": "x168"
+          },
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1761589613618",
+            "id": "mid.$exemplo46",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 47",
+            "igd_snippet": "texto de exemplo 48",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 47"
+            }
+           },
+           "cursor": "x169"
+          },
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1761589515343",
+            "id": "mid.$exemplo50",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 51",
+            "igd_snippet": "texto de exemplo 52",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 51"
+            }
+           },
+           "cursor": "x170"
+          }
+         ],
+         "page_info": {
+          "end_cursor": "x54",
+          "has_next_page": false
+         }
+        },
+        "thread_title": "Pessoa 31",
+        "usersWithoutViewer": [
+         {
+          "is_internal_user": null,
+          "id": "1000000030"
+         }
+        ],
+        "viewer": {
+         "id": "10000000009",
+         "interop_messaging_user_fbid": "10000000000000008",
+         "profile_pic_url": "https://example.invalid/26"
+        },
+        "thread_image_url": null,
+        "messaging_folder_tag": "INBOX",
+        "ig_direct_event": null,
+        "is_muted": false,
+        "takedown_data": null,
+        "folder": "PRIMARY"
+       },
+       "id": "10000000000000028",
+       "__typename": "SlideThread"
+      },
+      "cursor": "x171"
+     },
+     {
+      "node": {
+       "as_ig_direct_thread": {
+        "id": "1000000000000056",
+        "last_activity_timestamp_ms": "1762359223198",
+        "thread_key": "10000000000000057",
+        "thread_subtype": "IG_BUSINESS_ACCOUNT_ONE_TO_ONE",
+        "thread_fbid": "1000000000000056",
+        "is_group": false,
+        "system_folder": "INBOX",
+        "users": [
+         {
+          "id": "10000000058",
+          "friendship_status": {
+           "blocking": false,
+           "is_restricted": false
+          },
+          "supervision_info": null,
+          "interop_messaging_user_fbid": "10000000000000057",
+          "full_name": "Pessoa 59",
+          "ai_agent_type": null,
+          "username": "pessoa.60",
+          "is_verified": false,
+          "aigm_account_label_info": {
+           "attribution_label_text": null,
+           "is_auto_detected": false,
+           "is_enabled": false,
+           "is_manually_enabled": false
+          },
+          "profile_pic_url": "https://example.invalid/61",
+          "latest_reel_media": 0,
+          "latest_besties_reel_media": 0,
+          "reel_media_seen_timestamp": null
+         }
+        ],
+        "marked_as_unread": false,
+        "slide_read_receipts": [
+         {
+          "participant_fbid": "10000000000000057",
+          "watermark_timestamp_ms": "1762359223199"
+         },
+         {
+          "participant_fbid": "10000000000000008",
+          "watermark_timestamp_ms": "1762359223198"
+         }
+        ],
+        "is_pin": false,
+        "thread_label": 0,
+        "input_mode": 0,
+        "viewer_id": "10000000009",
+        "nicknames": [],
+        "thread_id": "100000000000000000000000000000000000062",
+        "slide_messages": {
+         "edges": [
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1762359223198",
+            "id": "mid.$exemplo63",
+            "__typename": "SlideMessage",
+            "content_type": "AUDIOS",
+            "text_body": "",
+            "igd_snippet": "texto de exemplo 64",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageAudiosContent"
+            }
+           },
+           "cursor": "x172"
+          }
+         ],
+         "page_info": {
+          "end_cursor": "x66",
+          "has_next_page": false
+         }
+        },
+        "thread_title": "Pessoa 59",
+        "usersWithoutViewer": [
+         {
+          "is_internal_user": null,
+          "id": "10000000058"
+         }
+        ],
+        "viewer": {
+         "id": "10000000009",
+         "interop_messaging_user_fbid": "10000000000000008",
+         "profile_pic_url": "https://example.invalid/26"
+        },
+        "thread_image_url": null,
+        "messaging_folder_tag": "INBOX",
+        "ig_direct_event": null,
+        "is_muted": false,
+        "takedown_data": null,
+        "folder": "PRIMARY"
+       },
+       "id": "1000000000000056",
+       "__typename": "SlideThread"
+      },
+      "cursor": "x173"
+     },
+     {
+      "node": {
+       "as_ig_direct_thread": {
+        "id": "1000000000000068",
+        "last_activity_timestamp_ms": "1762358926449",
+        "thread_key": "10000000000000069",
+        "thread_subtype": "IG_BUSINESS_ACCOUNT_ONE_TO_ONE",
+        "thread_fbid": "1000000000000068",
+        "is_group": false,
+        "system_folder": "INBOX",
+        "users": [
+         {
+          "id": "10000000070",
+          "friendship_status": {
+           "blocking": false,
+           "is_restricted": false
+          },
+          "supervision_info": null,
+          "interop_messaging_user_fbid": "10000000000000069",
+          "full_name": "Pessoa 71",
+          "ai_agent_type": null,
+          "username": "pessoa.72",
+          "is_verified": false,
+          "aigm_account_label_info": {
+           "attribution_label_text": "x73",
+           "is_auto_detected": false,
+           "is_enabled": true,
+           "is_manually_enabled": true
+          },
+          "profile_pic_url": "https://example.invalid/74",
+          "latest_reel_media": 0,
+          "latest_besties_reel_media": 0,
+          "reel_media_seen_timestamp": null
+         }
+        ],
+        "marked_as_unread": false,
+        "slide_read_receipts": [
+         {
+          "participant_fbid": "10000000000000008",
+          "watermark_timestamp_ms": "1762358926449"
+         }
+        ],
+        "is_pin": false,
+        "thread_label": 0,
+        "input_mode": 0,
+        "viewer_id": "10000000009",
+        "nicknames": [],
+        "thread_id": "100000000000000000000000000000000000075",
+        "slide_messages": {
+         "edges": [
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1762358926449",
+            "id": "mid.$exemplo76",
+            "__typename": "SlideMessage",
+            "content_type": "AUDIOS",
+            "text_body": "",
+            "igd_snippet": "texto de exemplo 64",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageAudiosContent"
+            }
+           },
+           "cursor": "x174"
+          }
+         ],
+         "page_info": {
+          "end_cursor": "x78",
+          "has_next_page": false
+         }
+        },
+        "thread_title": "Pessoa 71",
+        "usersWithoutViewer": [
+         {
+          "is_internal_user": null,
+          "id": "10000000070"
+         }
+        ],
+        "viewer": {
+         "id": "10000000009",
+         "interop_messaging_user_fbid": "10000000000000008",
+         "profile_pic_url": "https://example.invalid/26"
+        },
+        "thread_image_url": null,
+        "messaging_folder_tag": "INBOX",
+        "ig_direct_event": null,
+        "is_muted": false,
+        "takedown_data": null,
+        "folder": "PRIMARY"
+       },
+       "id": "1000000000000068",
+       "__typename": "SlideThread"
+      },
+      "cursor": "x175"
+     },
+     {
+      "node": {
+       "as_ig_direct_thread": {
+        "id": "100000000000080",
+        "last_activity_timestamp_ms": "1762354389147",
+        "thread_key": "10000000000000081",
+        "thread_subtype": "IG_BUSINESS_ACCOUNT_ONE_TO_ONE",
+        "thread_fbid": "100000000000080",
+        "is_group": false,
+        "system_folder": "INBOX",
+        "users": [
+         {
+          "id": "10000000082",
+          "friendship_status": {
+           "blocking": false,
+           "is_restricted": false
+          },
+          "supervision_info": null,
+          "interop_messaging_user_fbid": "10000000000000081",
+          "full_name": "Pessoa 83",
+          "ai_agent_type": null,
+          "username": "pessoa.84",
+          "is_verified": false,
+          "aigm_account_label_info": {
+           "attribution_label_text": null,
+           "is_auto_detected": false,
+           "is_enabled": false,
+           "is_manually_enabled": false
+          },
+          "profile_pic_url": "https://example.invalid/85",
+          "latest_reel_media": 0,
+          "latest_besties_reel_media": 0,
+          "reel_media_seen_timestamp": null
+         }
+        ],
+        "marked_as_unread": false,
+        "slide_read_receipts": [
+         {
+          "participant_fbid": "10000000000000081",
+          "watermark_timestamp_ms": "1762305011830"
+         },
+         {
+          "participant_fbid": "10000000000000008",
+          "watermark_timestamp_ms": "1762354389147"
+         }
+        ],
+        "is_pin": false,
+        "thread_label": 0,
+        "input_mode": 0,
+        "viewer_id": "10000000009",
+        "nicknames": [],
+        "thread_id": "100000000000000000000000000000000000086",
+        "slide_messages": {
+         "edges": [
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1762354389147",
+            "id": "mid.$exemplo87",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 88",
+            "igd_snippet": "texto de exemplo 89",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 88"
+            }
+           },
+           "cursor": "x176"
+          },
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1762305011829",
+            "id": "mid.$exemplo91",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 92",
+            "igd_snippet": "texto de exemplo 93",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 92"
+            }
+           },
+           "cursor": "x177"
+          },
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1762298080402",
+            "id": "mid.$exemplo95",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 96",
+            "igd_snippet": "texto de exemplo 97",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 96"
+            }
+           },
+           "cursor": "x178"
+          },
+          {
+           "node": {
+            "sender_fbid": "10000000000000081",
+            "timestamp_ms": "1762292433324",
+            "id": "mid.$exemplo99",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 100",
+            "igd_snippet": "texto de exemplo 100",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 100"
+            }
+           },
+           "cursor": "x179"
+          },
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1762292402837",
+            "id": "mid.$exemplo102",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 103",
+            "igd_snippet": "texto de exemplo 104",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 103"
+            }
+           },
+           "cursor": "x180"
+          }
+         ],
+         "page_info": {
+          "end_cursor": "x106",
+          "has_next_page": true
+         }
+        },
+        "thread_title": "Pessoa 83",
+        "usersWithoutViewer": [
+         {
+          "is_internal_user": null,
+          "id": "10000000082"
+         }
+        ],
+        "viewer": {
+         "id": "10000000009",
+         "interop_messaging_user_fbid": "10000000000000008",
+         "profile_pic_url": "https://example.invalid/26"
+        },
+        "thread_image_url": null,
+        "messaging_folder_tag": "INBOX",
+        "ig_direct_event": null,
+        "is_muted": false,
+        "takedown_data": null,
+        "folder": "PRIMARY"
+       },
+       "id": "100000000000080",
+       "__typename": "SlideThread"
+      },
+      "cursor": "x181"
+     },
+     {
+      "node": {
+       "as_ig_direct_thread": {
+        "id": "100000000000108",
+        "last_activity_timestamp_ms": "1762348667801",
+        "thread_key": "100000000000109",
+        "thread_subtype": "IG_BUSINESS_ACCOUNT_ONE_TO_ONE",
+        "thread_fbid": "100000000000108",
+        "is_group": false,
+        "system_folder": "INBOX",
+        "users": [
+         {
+          "id": "1000000110",
+          "friendship_status": {
+           "blocking": false,
+           "is_restricted": false
+          },
+          "supervision_info": null,
+          "interop_messaging_user_fbid": "100000000000109",
+          "full_name": "Pessoa 111",
+          "ai_agent_type": null,
+          "username": "pessoa.112",
+          "is_verified": false,
+          "aigm_account_label_info": {
+           "attribution_label_text": null,
+           "is_auto_detected": false,
+           "is_enabled": false,
+           "is_manually_enabled": false
+          },
+          "profile_pic_url": "https://example.invalid/113",
+          "latest_reel_media": 0,
+          "latest_besties_reel_media": 0,
+          "reel_media_seen_timestamp": null
+         }
+        ],
+        "marked_as_unread": false,
+        "slide_read_receipts": [
+         {
+          "participant_fbid": "10000000000000008",
+          "watermark_timestamp_ms": "1762348667801"
+         }
+        ],
+        "is_pin": false,
+        "thread_label": 0,
+        "input_mode": 0,
+        "viewer_id": "10000000009",
+        "nicknames": [],
+        "thread_id": "100000000000000000000000000000000000114",
+        "slide_messages": {
+         "edges": [
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1762348667801",
+            "id": "mid.$exemplo115",
+            "__typename": "SlideMessage",
+            "content_type": "AUDIOS",
+            "text_body": "",
+            "igd_snippet": "texto de exemplo 64",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageAudiosContent"
+            }
+           },
+           "cursor": "x182"
+          }
+         ],
+         "page_info": {
+          "end_cursor": "x117",
+          "has_next_page": false
+         }
+        },
+        "thread_title": "Pessoa 111",
+        "usersWithoutViewer": [
+         {
+          "is_internal_user": null,
+          "id": "1000000110"
+         }
+        ],
+        "viewer": {
+         "id": "10000000009",
+         "interop_messaging_user_fbid": "10000000000000008",
+         "profile_pic_url": "https://example.invalid/26"
+        },
+        "thread_image_url": null,
+        "messaging_folder_tag": "INBOX",
+        "ig_direct_event": null,
+        "is_muted": false,
+        "takedown_data": null,
+        "folder": "PRIMARY"
+       },
+       "id": "100000000000108",
+       "__typename": "SlideThread"
+      },
+      "cursor": "x183"
+     },
+     {
+      "node": {
+       "as_ig_direct_thread": {
+        "id": "1000000000000119",
+        "last_activity_timestamp_ms": "1762348577535",
+        "thread_key": "100000000000120",
+        "thread_subtype": "IG_BUSINESS_ACCOUNT_ONE_TO_ONE",
+        "thread_fbid": "1000000000000119",
+        "is_group": false,
+        "system_folder": "INBOX",
+        "users": [
+         {
+          "id": "10000000121",
+          "friendship_status": {
+           "blocking": false,
+           "is_restricted": false
+          },
+          "supervision_info": null,
+          "interop_messaging_user_fbid": "100000000000120",
+          "full_name": "Pessoa 122",
+          "ai_agent_type": null,
+          "username": "pessoa.123",
+          "is_verified": false,
+          "aigm_account_label_info": {
+           "attribution_label_text": null,
+           "is_auto_detected": false,
+           "is_enabled": false,
+           "is_manually_enabled": false
+          },
+          "profile_pic_url": "https://example.invalid/124",
+          "latest_reel_media": 0,
+          "latest_besties_reel_media": 0,
+          "reel_media_seen_timestamp": null
+         }
+        ],
+        "marked_as_unread": false,
+        "slide_read_receipts": [
+         {
+          "participant_fbid": "100000000000120",
+          "watermark_timestamp_ms": "1762348577536"
+         },
+         {
+          "participant_fbid": "10000000000000008",
+          "watermark_timestamp_ms": "1762348577535"
+         }
+        ],
+        "is_pin": false,
+        "thread_label": 0,
+        "input_mode": 0,
+        "viewer_id": "10000000009",
+        "nicknames": [],
+        "thread_id": "100000000000000000000000000000000000125",
+        "slide_messages": {
+         "edges": [
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1762348577535",
+            "id": "mid.$exemplo126",
+            "__typename": "SlideMessage",
+            "content_type": "AUDIOS",
+            "text_body": "",
+            "igd_snippet": "texto de exemplo 64",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageAudiosContent"
+            }
+           },
+           "cursor": "x184"
+          }
+         ],
+         "page_info": {
+          "end_cursor": "x128",
+          "has_next_page": false
+         }
+        },
+        "thread_title": "Pessoa 122",
+        "usersWithoutViewer": [
+         {
+          "is_internal_user": null,
+          "id": "10000000121"
+         }
+        ],
+        "viewer": {
+         "id": "10000000009",
+         "interop_messaging_user_fbid": "10000000000000008",
+         "profile_pic_url": "https://example.invalid/26"
+        },
+        "thread_image_url": null,
+        "messaging_folder_tag": "INBOX",
+        "ig_direct_event": null,
+        "is_muted": false,
+        "takedown_data": null,
+        "folder": "PRIMARY"
+       },
+       "id": "1000000000000119",
+       "__typename": "SlideThread"
+      },
+      "cursor": "x185"
+     },
+     {
+      "node": {
+       "as_ig_direct_thread": {
+        "id": "1000000000000130",
+        "last_activity_timestamp_ms": "1762348443936",
+        "thread_key": "100000000000131",
+        "thread_subtype": "IG_BUSINESS_ACCOUNT_ONE_TO_ONE",
+        "thread_fbid": "1000000000000130",
+        "is_group": false,
+        "system_folder": "INBOX",
+        "users": [
+         {
+          "id": "100000132",
+          "friendship_status": {
+           "blocking": false,
+           "is_restricted": false
+          },
+          "supervision_info": null,
+          "interop_messaging_user_fbid": "100000000000131",
+          "full_name": "Pessoa 133",
+          "ai_agent_type": null,
+          "username": "pessoa.134",
+          "is_verified": false,
+          "aigm_account_label_info": {
+           "attribution_label_text": null,
+           "is_auto_detected": false,
+           "is_enabled": false,
+           "is_manually_enabled": false
+          },
+          "profile_pic_url": "https://example.invalid/135",
+          "latest_reel_media": 0,
+          "latest_besties_reel_media": 0,
+          "reel_media_seen_timestamp": null
+         }
+        ],
+        "marked_as_unread": false,
+        "slide_read_receipts": [
+         {
+          "participant_fbid": "100000000000131",
+          "watermark_timestamp_ms": "1761857155340"
+         },
+         {
+          "participant_fbid": "10000000000000008",
+          "watermark_timestamp_ms": "1762348443936"
+         }
+        ],
+        "is_pin": false,
+        "thread_label": 0,
+        "input_mode": 0,
+        "viewer_id": "10000000009",
+        "nicknames": [],
+        "thread_id": "100000000000000000000000000000000000136",
+        "slide_messages": {
+         "edges": [
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1762348443936",
+            "id": "mid.$exemplo137",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 138",
+            "igd_snippet": "texto de exemplo 139",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 138"
+            }
+           },
+           "cursor": "x186"
+          },
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1762348437516",
+            "id": "mid.$exemplo141",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 142",
+            "igd_snippet": "texto de exemplo 143",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 142"
+            }
+           },
+           "cursor": "x187"
+          },
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1762088260155",
+            "id": "mid.$exemplo145",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 146",
+            "igd_snippet": "texto de exemplo 147",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 146"
+            }
+           },
+           "cursor": "x188"
+          },
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1762087882818",
+            "id": "mid.$exemplo149",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 150",
+            "igd_snippet": "texto de exemplo 151",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 150"
+            }
+           },
+           "cursor": "x189"
+          },
+          {
+           "node": {
+            "sender_fbid": "10000000000000008",
+            "timestamp_ms": "1762087857934",
+            "id": "mid.$exemplo153",
+            "__typename": "SlideMessage",
+            "content_type": "TEXT",
+            "text_body": "texto de exemplo 154",
+            "igd_snippet": "texto de exemplo 155",
+            "expiration_timestamp_ms": null,
+            "view_expiration_timestamp_ms": null,
+            "content": {
+             "__typename": "SlideMessageText",
+             "text_body": "texto de exemplo 154"
+            }
+           },
+           "cursor": "x190"
+          }
+         ],
+         "page_info": {
+          "end_cursor": "x157",
+          "has_next_page": true
+         }
+        },
+        "thread_title": "Pessoa 133",
+        "usersWithoutViewer": [
+         {
+          "is_internal_user": null,
+          "id": "100000132"
+         }
+        ],
+        "viewer": {
+         "id": "10000000009",
+         "interop_messaging_user_fbid": "10000000000000008",
+         "profile_pic_url": "https://example.invalid/26"
+        },
+        "thread_image_url": null,
+        "messaging_folder_tag": "INBOX",
+        "ig_direct_event": null,
+        "is_muted": false,
+        "takedown_data": null,
+        "folder": "PRIMARY"
+       },
+       "id": "1000000000000130",
+       "__typename": "SlideThread"
+      },
+      "cursor": "x191"
+     }
+    ],
+    "page_info": {
+     "end_cursor": "x192",
+     "has_next_page": true
+    }
+   },
+   "pinned_threads_v2": []
+  }
+ }
+}

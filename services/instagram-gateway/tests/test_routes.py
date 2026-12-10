@@ -16,7 +16,8 @@ from .conftest import AUTH, TOKEN
 @pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer errado"}, {"Authorization": TOKEN},
                                      {"Authorization": f"bearer {TOKEN}"}, {"Authorization": f"Bearer {TOKEN}x"}])
 @pytest.mark.parametrize("method,path", [("GET", "/status"), ("GET", "/followers"), ("GET", "/profiles/ana"),
-                                         ("POST", "/messages"), ("GET", "/nao-existe"), ("GET", "/docs")])
+                                         ("POST", "/messages"), ("GET", "/nao-existe"), ("GET", "/docs"),
+                                         ("GET", "/threads"), ("GET", "/threads/ana")])
 async def test_sem_token_correto_recebe_401(app, browser, headers, method, path):
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://gw") as c:
         r = await c.request(method, path, headers=headers)
@@ -249,3 +250,48 @@ async def test_followers_incompleto_sinalizado(ready, browser):
     browser.followers_motivo = "teto_atingido"
     body = (await ready.get("/followers")).json()
     assert body["complete"] is False and body["motivo"] == "teto_atingido" and body["count"] == 2
+
+
+# ---- Direct: leitura -----------------------------------------------------------------------------------------------
+async def test_threads_formato(ready, browser):
+    r = await ready.get("/threads")
+    body = r.json()
+    assert r.status_code == 200 and body["count"] == 2 and body["complete"] is True and body["read_at"]
+    t = body["threads"][0]
+    assert t == {"username": "ana.semijoias", "full_name": "Ana", "thread_key": "111222", "thread_id": "9001",
+                 "folder": "INBOX", "is_group": False, "last_activity_at": "2026-12-10T12:00:00.000Z",
+                 "usernames": ["ana.semijoias"]}
+    assert (await ready.get("/threads?max=1")).json()["count"] == 1
+    assert (await ready.get("/threads?max=0")).status_code == 422
+    browser.threads_complete = False
+    body = (await ready.get("/threads")).json()
+    assert body["complete"] is False and body["motivo"] == "paginacao_interrompida"
+
+
+async def test_historico_formato_e_validacao(ready, browser):
+    r = await ready.get("/threads/@Ana.Semijoias?thread_key=111222&limit=1")
+    body = r.json()
+    assert r.status_code == 200 and body["username"] == "ana.semijoias" and body["count"] == 1
+    assert body["messages"] == [{"id": "m2", "direction": "entrada", "kind": "audio", "text": "[áudio de 12s]",
+                                 "sent_at": "2026-12-09T12:05:00.000Z"}]
+    assert body["complete"] is True and body["opened"] is True
+    assert browser.thread_reads[-1] == ("ana.semijoias", "111222", 1)
+    assert (await ready.get("/threads/ninguem")).json() == {"erro": "conversa_nao_encontrada"}
+    assert (await ready.get("/threads/ninguem")).status_code == 404
+    assert (await ready.get("/threads/ana?thread_key=abc")).status_code == 422
+    assert (await ready.get("/threads/ana?limit=500")).status_code == 422
+    assert (await ready.get("/threads/a b")).status_code == 422
+
+
+async def test_leitura_do_direct_respeita_bloqueio_e_fila(ready, browser):
+    browser.block = "checkpoint"
+    r = await ready.get("/threads")
+    assert r.status_code == 423 and r.json()["motivo"] == "checkpoint"
+    assert (await ready.get("/threads/ana.semijoias")).status_code == 423
+    browser.block = None
+    gw = ready._transport.app.state.gateway
+    await gw.lock.acquire()
+    try:
+        assert (await ready.get("/threads")).status_code == 409
+    finally:
+        gw.lock.release()

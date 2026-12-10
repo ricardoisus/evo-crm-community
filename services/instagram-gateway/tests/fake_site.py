@@ -47,6 +47,16 @@ class FakeInstagram:
         self.followers = [{"username": f"seguidor{i:03d}", "full_name": f"Seguidor {i}", "is_private": i % 3 == 0,
                            "profile_pic_url": f"/img/s{i}.jpg"} for i in range(followers)]
         self.followers_page_size = 12  # como o modal real
+        # Direct: conversas existentes (mais recente primeiro) e solicitações; mensagens da mais antiga para a mais nova,
+        # cada uma (direção, tipo, texto) com tipo texto|audio|whatsapp.
+        self.threads = [{"username": f"pessoa{i:02d}", "full_name": f"Pessoa {i}", "thread_key": str(500000 + i),
+                         "id": str(900000 + i),
+                         "messages": [("saida", "texto", f"Oi pessoa {i}"), ("entrada", "texto", f"Resposta {i}")]}
+                        for i in range(12)]
+        self.requests = [{"username": "pedido.novo", "full_name": "Pedido", "thread_key": "777001", "id": "977001",
+                          "messages": [("entrada", "texto", "Quero saber mais")]}]
+        self.inbox_page_size = 5
+        self.thread_page_size = 20
         self.sent: list[str] = []
         self.api_calls: list[str] = []
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), self._handler())
@@ -123,6 +133,10 @@ class FakeInstagram:
                     block = ('<div role="dialog"><p>Tente novamente mais tarde</p></div>'
                              if site.mode == "limit_dialog" else "")
                     return self._page("inbox.html", {"<!--BLOCK_DIALOG-->": block})
+                if path == "/direct/requests/":
+                    return self._page("requests.html")
+                if path.startswith("/direct/t/") and site.thread(path.split("/")[3]):
+                    return self._page("conversation.html")
                 if path.startswith("/direct/t/"):
                     import html as _html
                     rows = "".join(f'<div class="msg">{_html.escape(t).replace(chr(10), "<br>")}</div>'
@@ -212,6 +226,88 @@ class FakeInstagram:
                     # como no real, o corpo pode trazer mais de um objeto JSON (um por linha)
                     body = json.dumps(data) + "\n" + json.dumps({"extensions": {"is_final": True}})
                     return self._send(200, body.encode(), "application/json")
+                if name in ("PolarisDirectInboxQuery", "IGDThreadListProfessionalOffMsysPaginationQuery"):
+                    return self._json(200, site.inbox_response(name, int(variables.get("cursor") or 0)))
+                if name == "PolarisDirectMessageRequestQuery":
+                    return self._json(200, site.requests_response())
+                if name in ("IGDThreadDetailQuery", "IGDMessageListOffMsysQuery"):
+                    t = site.thread(str(variables.get("thread_key") or ""))
+                    if not t:
+                        return self._json(200, {"data": {"get_slide_thread_nullable": None}})
+                    return self._json(200, site.thread_response(name, t, int(variables.get("cursor") or 0)))
                 return self._json(200, {"data": {}, "extensions": {"is_final": True}})
 
         return H
+
+    # ---- Direct (formato real de tests/fixtures/real/direct_*.json) -------------------------------------------------
+    VIEWER = "10000000000000008"
+
+    def thread(self, key: str):
+        return next((t for t in self.threads + self.requests if t["thread_key"] == key), None)
+
+    def _thread_node(self, t: dict, folder: str = "INBOX") -> dict:
+        tpl = _real("direct_inbox.json")["data"]["get_slide_mailbox_for_iris_subscription"]["threads_by_folder"]
+        node = copy.deepcopy(tpl["edges"][0]["node"])
+        th = node["as_ig_direct_thread"]
+        th.update({"id": t["id"], "thread_key": t["thread_key"], "is_group": False, "system_folder": folder,
+                   "messaging_folder_tag": folder})
+        th["users"] = [{**copy.deepcopy(th["users"][0]), "username": t["username"], "full_name": t["full_name"]}]
+        th["viewer"]["interop_messaging_user_fbid"] = self.VIEWER
+        node["id"] = t["id"]
+        return {"node": node, "cursor": "c" + t["id"]}
+
+    def inbox_response(self, name: str, start: int) -> dict:
+        page = self.threads[start:start + self.inbox_page_size]
+        nxt = start + self.inbox_page_size
+        conn = {"edges": [self._thread_node(t) for t in page],
+                "page_info": {"end_cursor": str(nxt), "has_next_page": nxt < len(self.threads)}}
+        if name == "PolarisDirectInboxQuery":
+            return {"data": {"get_slide_mailbox_for_iris_subscription": {
+                "__typename": "SlideMailbox", "threads_by_folder": copy.deepcopy(conn),
+                "threads_by_system_folder_and_ig_inbox_folder": conn, "id": self.VIEWER}}}
+        return {"data": {"fetch__SlideMailbox": {"threads_by_system_folder_and_ig_inbox_folder": conn, "id": self.VIEWER}}}
+
+    def requests_response(self) -> dict:
+        conn = {"edges": [self._thread_node(t, "PENDING") for t in self.requests],
+                "page_info": {"end_cursor": "x", "has_next_page": False}}
+        return {"data": {"get_slide_mailbox_for_iris_subscription": {"threads_by_folder": conn, "id": self.VIEWER},
+                         "spamMailbox": None}}
+
+    def _message_node(self, t: dict, i: int, msg: tuple) -> dict:
+        direction, kind, text = msg
+        detail = _real("direct_thread_detail.json")["data"]["get_slide_thread_nullable"]["as_ig_direct_thread"]
+        if kind == "audio":
+            src = _real("direct_thread_detail_audio.json")["data"]["get_slide_thread_nullable"]["as_ig_direct_thread"]
+            node = copy.deepcopy(next(e["node"] for e in src["slide_messages"]["edges"] if e["node"]["content_type"] == "AUDIOS"))
+        elif kind == "whatsapp":
+            src = _real("direct_thread_detail_xma.json")["data"]["get_slide_thread_nullable"]["as_ig_direct_thread"]
+            node = copy.deepcopy(next(e["node"] for e in src["slide_messages"]["edges"]
+                                      if e["node"]["content_type"] == "WHATS_APP_NUMBER_SHARE_XMA"))
+            node["content"]["xma_text_body"] = text
+        else:
+            node = copy.deepcopy(next(e["node"] for e in detail["slide_messages"]["edges"] if e["node"]["content_type"] == "TEXT"))
+            node["text_body"] = text
+            node["content"]["text_body"] = text
+        node["id"] = f"mid.$t{t['thread_key']}m{i}"
+        node["tombstone_reason"] = None
+        node["sender_fbid"] = self.VIEWER if direction == "saida" else "20000000000000001"
+        node["timestamp_ms"] = str(1765000000000 + i * 60000)
+        return {"node": node, "cursor": f"m{i}"}
+
+    def thread_response(self, name: str, t: dict, skip: int) -> dict:
+        """Da mais nova para a mais antiga, thread_page_size por vez; cursor = quantas já foram (como a página real)."""
+        msgs = list(enumerate(t["messages"]))[::-1]
+        chunk = msgs[skip:skip + self.thread_page_size]
+        more = skip + self.thread_page_size < len(msgs)
+        conn = {"edges": [self._message_node(t, i, m) for i, m in chunk],
+                "page_info": {"end_cursor": str(skip + self.thread_page_size), "has_next_page": more,
+                              "has_previous_page": skip > 0, "start_cursor": "s"}}
+        if name == "IGDMessageListOffMsysQuery":
+            return {"data": {"fetch__SlideThread": {"as_ig_direct_thread": {"slide_messages": conn, "id": t["id"]},
+                                                     "id": t["id"]}}}
+        detail = copy.deepcopy(_real("direct_thread_detail.json"))
+        th = detail["data"]["get_slide_thread_nullable"]["as_ig_direct_thread"]
+        th.update({"id": t["id"], "thread_key": t["thread_key"], "slide_messages": conn, "is_group": False})
+        th["users"] = [{**th["users"][0], "username": t["username"], "full_name": t["full_name"]}]
+        th["viewer"]["interop_messaging_user_fbid"] = self.VIEWER
+        return detail
