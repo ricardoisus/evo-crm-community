@@ -58,3 +58,70 @@ diz qual quadro é qual e as legendas dos posts seguem numeradas (`post N`).
 - Os 8 prospects em `erro` (nenhum abordado) voltaram para `pendente_triagem` por job Rails descartável e foram
   triados de novo pelo ciclo, com `auto_approach=false`: 7 `triado` (abordar) e 1 `nao_abordar`; `erro` = 0. Mosaicos
   em produção de 130 a 250 KB (10 quadros), inclusive pelo caminho do navegador. Nenhuma DM saiu.
+
+## Conversa existente, histórico do Direct e IA liga/desliga (10/12/2026, ~15:00 BRT)
+
+Problema: Ricardo aborda e faz follow-up à mão pelo app do Instagram. Quando a pessoa respondia, a Evo criava uma
+conversa só com a resposta e o agente respondia como se fosse o primeiro contato (caso @thaisoliveira.semijoias). Ela
+também continuava na fila do Social Selling, sujeita a receber uma "primeira mensagem".
+
+PRs: evo-crm-community#53 (`e486e27`, gateway), evo-ai-crm-community#88 (`abe41f6`) e #89 (`efa2631`),
+evo-ai-frontend-community#46 (`a9825e8`).
+
+- **Gateway** (`services/instagram-gateway`):
+  - `GET /threads` lista as conversas do Direct (caixa de entrada + solicitações) sem abrir nenhuma.
+  - `GET /threads/{username}?thread_key=&limit=` devolve o histórico de uma conversa. Ele abre a conversa (ela fica
+    "vista") sem digitar nada.
+  - Contrato completo no README.
+  - Reinstalado no homelab: `rsync` para `/root/instagram-gateway-src/` (cópia anterior em
+    `/root/instagram-gateway-src.bak-20261210-historico`), depois `install.sh` com o Python 3.12 do uv.
+- **Conversa existente:**
+  - `SocialSelling::DirectSync` lê a lista a cada 6 h e guarda em `social_selling_direct_threads`. A migração é
+    `20261210200000`.
+  - Quem está nessa lista, ou já tem mensagens na Evo, vira `conversa_existente` ("Conversa em andamento").
+  - Essas pessoas nunca recebem abertura: nem pelo ciclo, nem pelo OpenJob, nem por "Enviar agora", que responde 409.
+  - O navegador só abre conversa nova depois de uma leitura completa da lista com menos de 24 h.
+- **Histórico antes do agente:**
+  - A primeira mensagem de uma conversa sem histórico na Evo fica retida.
+  - `SocialSelling::HistoryImportJob` busca o histórico (até 50 mensagens) e grava as que faltam na conversa
+    (`source: imported`, `source_id ig_direct:<id>`; nada é enviado).
+  - Em seguida acrescenta cada uma à sessão do agente no processor e só então entrega a mensagem.
+  - Navegador ocupado ou homelab fora: tenta de novo em 20 s, 60 s e 120 s. Depois disso entrega com uma nota de
+    contexto na sessão ("pode haver conversa anterior no Direct; não trate como primeiro contato").
+  - Uma retenção esquecida expira em 10 min. O estado fica em `conversations.additional_attributes.social_selling_history`.
+- **ARMADILHA corrigida (#89):**
+  - O CRM não tem `EVO_AI_PROCESSOR_URL`, então `AgentBots::SessionSyncService` mandava todo evento para
+    `localhost:8000` e a conexão era recusada.
+  - Agora usa a origem do `outgoing_url` do agente (`http://evo_processor:8000`).
+  - Antes disso, mensagens de humanos e de automação nunca chegavam à memória do agente. A sessão também passou a
+    levar a transcrição dos áudios.
+- **IA liga/desliga por conversa:**
+  - O interruptor "Atendimento por IA" do topo da conversa, o mesmo da Vetorial, agora aparece também para agente
+    nativo.
+  - Desligar põe a etiqueta `ia-desativada` (que está em `ignored_label_ids`) com uma nota privada; religar tira a
+    etiqueta.
+  - O Social Selling acompanha a mudança: `ia_desativada` volta à situação anterior.
+- **Triagem:**
+  - Quem espera a vez do navegador não trava mais a fila (antes: "fila vazia").
+  - Os tokens de cada triagem ficam em `dossier.tokens`. Medição em 10/12, gpt-5.4-mini, mosaico 1194x894: entrada
+    2.573–3.587, saída 264–340. A imagem custa cerca de 1.418 tokens fixos e o texto 1.150–2.170.
+
+| Stack | Imagem nova | Anterior (rollback) |
+|---|---|---|
+| `02_evo_crm` (77) e `03_evo_crm_sidekiq` (78) | `ghcr.io/ricardoisus/evo-ai-crm-community:vetorial-efa2631@sha256:3c9ba414555e9da6c668509c3c774b83fa1342b19de393d19ca20b1bd7ed8c50` | `vetorial-a5ee641@sha256:cab3b9293d02f78642c18c00ffbf3e88af58177035c2c5b77ebc462b3e0fcd67` |
+| `08_evo_frontend` (83) | `ghcr.io/ricardoisus/evo-ai-frontend-community:vetorial-a9825e8@sha256:919c6d07f30ac49f8761f3909ae8adb749f9305c2d6f687bff34584cb9596740` | `vetorial-d620c15@sha256:997451591fca718e4600e1c4970c15cc01658964a72a4cf0485d31c62363ccb2` |
+
+- Backup: `manager01:/root/evo_crm/backups/social-selling-historico-20261210/`.
+  - `<stack>-a5ee641.yml` é o estado anterior a tudo.
+  - `<stack>-abe41f6.yml` é o intermediário, antes do #89.
+  - `08_evo_frontend-d620c15.yml` é a tela anterior.
+- Rollback: PUT da stack com o arquivo `-a5ee641`. A tabela nova não atrapalha a imagem anterior.
+- Para desligar só a parte nova sem rollback, use a configuração da caixa: `direct_sync_enabled=false` e/ou
+  `history_import_enabled=false`.
+- Validação (10/12):
+  - Primeira leitura: 33 conversas, completa, 20 s.
+  - 12 prospects viraram `conversa_existente`: 9 pelo Direct e 3 por mensagens na Evo. A @thaisoliveira.semijoias é
+    uma delas.
+  - A conversa dela recebeu as 4 mensagens anteriores do Direct (01/12 e 04/12), antes da resposta de 10/12. Elas
+    também estão na sessão do agente: tabela `events`, ordem por timestamp.
+  - Nenhuma DM saiu. `auto_approach=false` mantido. Nenhum sinal de restrição no Instagram.
