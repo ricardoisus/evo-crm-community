@@ -1,0 +1,37 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Direct (falso)</title>
+<style>[hidden]{display:none!important}.res{padding:6px;cursor:pointer}</style></head>
+<body>
+<main role="main">
+  <h1>Mensagens</h1>
+  <svg aria-label="Nova mensagem" id="novo" width="32" height="32" role="img"><rect width="32" height="32" fill="#333"/></svg>
+</main>
+<!--BLOCK_DIALOG-->
+<div role="dialog" id="dlg" hidden>
+  <h2>Nova mensagem</h2>
+  <input name="queryBox" placeholder="Pesquisar..." id="q" autocomplete="off">
+  <div id="results"></div>
+  <div role="button" id="chat" tabindex="0">Conversa</div>
+</div>
+<script>
+  let selected = null;
+  document.getElementById('novo').addEventListener('click', () => { document.getElementById('dlg').hidden = false; });
+  document.getElementById('q').addEventListener('input', async (e) => {
+    const r = await fetch('/__search?q=' + encodeURIComponent(e.target.value));
+    const users = await r.json();
+    const box = document.getElementById('results');
+    box.innerHTML = '';
+    for (const u of users) {
+      const row = document.createElement('div');
+      row.className = 'res'; row.setAttribute('role', 'button');
+      const a = document.createElement('span'); a.textContent = u.username;
+      const b = document.createElement('span'); b.textContent = ' ' + u.full_name;
+      row.append(a, b);
+      row.addEventListener('click', () => { selected = u; row.style.background = '#ddd'; });
+      box.appendChild(row);
+    }
+  });
+  document.getElementById('chat').addEventListener('click', () => {
+    if (selected) location.href = '/direct/t/' + selected.thread + '/';
+  });
+</script>
+</body></html>

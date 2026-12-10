@@ -1,0 +1,14 @@
+[Unit]
+Description=instagram-gateway: noVNC (tela remota para Ricardo; publicado só via cloudflared + Cloudflare Access)
+Requires=instagram-gateway-x11vnc.service
+After=instagram-gateway-x11vnc.service
+
+[Service]
+User=igateway
+Group=igateway
+ExecStart=/usr/bin/websockify --web=/usr/share/novnc 127.0.0.1:6080 127.0.0.1:5900
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

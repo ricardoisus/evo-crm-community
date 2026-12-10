@@ -1,0 +1,14 @@
+# Trecho para o túnel cloudflared que JÁ existe no homelab (não criar outro túnel).
+# Se o túnel é gerenciado pelo painel (token), cadastre os dois "Public Hostnames" lá com os mesmos destinos.
+# As regras entram ANTES da regra final "- service: http_status:404".
+ingress:
+  # API: exige Authorization: Bearer <IG_GATEWAY_TOKEN>; o gateway recusa todo o resto com 401.
+  - hostname: ig-gateway.agenciavetorial.com
+    service: http://127.0.0.1:8790
+    originRequest:
+      connectTimeout: 10s
+  # Tela remota (noVNC). Publicar SOMENTE com uma aplicação do Cloudflare Access cobrindo este hostname,
+  # política "Allow" apenas para o e-mail de Ricardo. Criar a aplicação Access ANTES de criar o hostname.
+  - hostname: ig-login.agenciavetorial.com
+    service: http://127.0.0.1:6080
+  - service: http_status:404
