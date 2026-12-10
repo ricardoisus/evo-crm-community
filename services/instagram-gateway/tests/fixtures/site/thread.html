@@ -1,0 +1,25 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Conversa (falsa)</title>
+<style>#c{min-height:40px;border:1px solid #999;white-space:pre-wrap}</style></head>
+<body>
+<main role="main">
+  <div role="grid" id="msgs"></div>
+  <div role="textbox" contenteditable="true" aria-label="Mensagem" id="c"></div>
+</main>
+<script>
+  const c = document.getElementById('c');
+  c.addEventListener('keydown', async (e) => {
+    if (e.key !== 'Enter' || e.shiftKey) return;   // Shift+Enter: quebra de linha; Enter: envia
+    e.preventDefault();
+    const text = c.innerText.replace(/\n$/, '');
+    const r = await fetch('/__sent', {method: 'POST', body: text});
+    const mode = await r.text();
+    c.innerHTML = '';
+    if (mode === 'fail') {
+      const f = document.createElement('div'); f.textContent = 'Não foi possível enviar.'; document.body.appendChild(f);
+    } else if (mode === 'ok') {
+      const row = document.createElement('div'); row.setAttribute('role', 'row'); row.innerText = text;
+      document.getElementById('msgs').appendChild(row);
+    } // 'silent': nada aparece
+  });
+</script>
+</body></html>

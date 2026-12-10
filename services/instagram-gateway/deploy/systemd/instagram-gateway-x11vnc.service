@@ -1,0 +1,15 @@
+[Unit]
+Description=instagram-gateway: VNC da tela :99 (só em 127.0.0.1; acesso externo pelo noVNC + Cloudflare Access)
+Requires=instagram-gateway-xvfb.service
+After=instagram-gateway-xvfb.service
+
+[Service]
+User=igateway
+Group=igateway
+# -localhost: nunca escuta na rede. Sem senha VNC porque a única entrada é o noVNC local atrás do Cloudflare Access.
+ExecStart=/usr/bin/x11vnc -display :99 -localhost -rfbport 5900 -forever -shared -nopw -quiet -noxdamage
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

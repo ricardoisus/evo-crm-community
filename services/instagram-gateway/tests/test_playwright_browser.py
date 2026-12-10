@@ -1,0 +1,164 @@
+"""Camada Playwright contra o Instagram falso local (Chromium headless; em produção roda com tela sob Xvfb).
+
+Provam o fluxo e a detecção com os seletores de `selectors.py`; NÃO provam que esses seletores servem no
+Instagram real — isso é a fase 0.
+"""
+from __future__ import annotations
+
+import httpx
+import pytest
+
+from instagram_gateway import selectors as S
+from instagram_gateway.app import create_app
+from instagram_gateway.config import Settings
+from instagram_gateway.playwright_browser import PlaywrightBrowser
+from instagram_gateway.port import SessionBlocked
+from instagram_gateway.store import Store
+
+from .conftest import AUTH, TOKEN
+from .fake_site import FakeInstagram
+
+pytestmark = pytest.mark.browser
+
+
+@pytest.fixture
+def site():
+    s = FakeInstagram().start()
+    yield s
+    s.stop()
+
+
+@pytest.fixture
+def pw_settings(tmp_path, site):
+    return Settings(token=TOKEN, data_dir=tmp_path, base_url=site.url, headless=True, pace="off")
+
+
+@pytest.fixture
+async def pw(pw_settings):
+    b = PlaywrightBrowser(pw_settings)
+    yield b
+    await b.close()
+
+
+async def _noop():
+    return None
+
+
+async def test_check_session_ok(pw, site):
+    chk = await pw.check_session()
+    assert chk.logged_in and chk.ds_user_id == "111" and chk.username == "incon.vendas"
+
+
+async def test_check_session_login_e_checkpoint(pw, site):
+    site.mode = "login"
+    with pytest.raises(SessionBlocked) as e:
+        await pw.check_session()
+    assert e.value.motivo == "login_necessario"
+    site.mode = "checkpoint"
+    with pytest.raises(SessionBlocked) as e:
+        await pw.check_session()
+    assert e.value.motivo == "checkpoint"
+
+
+async def test_followers_paginados(pw, site):
+    followers = await pw.list_followers("111")
+    assert len(followers) == 60 and len({f.username for f in followers}) == 60
+    assert followers[0].username == "seguidor000" and followers[0].is_private is True
+    assert len([c for c in site.api_calls if "followers" in c]) == 3  # 25 + 25 + 10
+
+
+@pytest.mark.parametrize("mode,motivo", [("api_checkpoint", "checkpoint"), ("api_feedback", "limite_de_acao")])
+async def test_followers_bloqueio_pela_api(pw, site, mode, motivo):
+    await pw.check_session()
+    site.mode = mode
+    with pytest.raises(SessionBlocked) as e:
+        await pw.list_followers("111")
+    assert e.value.motivo == motivo
+
+
+async def test_profile_formato_business_discovery_com_data_urls(pw, site):
+    p = await pw.read_profile("ana.semijoias")
+    assert p["username"] == "ana.semijoias" and p["name"] == "Ana Semijoias"
+    assert p["biography"] == "Semijoias banhadas a ouro" and p["website"] == "https://ana.example"
+    assert p["followers_count"] == 1234 and p["media_count"] == 87 and p["is_private"] is False
+    assert p["profile_picture_url"].startswith("data:image/jpeg;base64,")
+    media = p["media"]["data"]
+    assert len(media) == 9  # no máximo 9 do grid
+    assert media[0]["caption"].startswith("Legenda 0") and media[0]["timestamp"].endswith("+0000")
+    assert media[1]["media_type"] == "VIDEO" and media[0]["media_type"] == "IMAGE"
+    assert all(m["media_url"].startswith("data:image/") for m in media)
+
+
+async def test_profile_inexistente(pw, site):
+    from instagram_gateway.port import ProfileNotFound
+
+    with pytest.raises(ProfileNotFound):
+        await pw.read_profile("naoexiste")
+
+
+async def test_envio_com_quebras_de_linha_shift_enter(pw, site):
+    marks = []
+
+    async def before_send():
+        marks.append(len(site.sent))  # nada saiu antes do gesto de envio
+
+    text = "Oi, Ana!\nVi seu perfil e adorei.\nPosso te mandar uma ideia?"
+    r = await pw.send_message("ana.semijoias", text, before_send)
+    assert r.status == "enviado" and r.thread_id == "340282366841710300949128"
+    assert marks == [0]
+    assert site.sent == [text]  # um único envio, com as quebras preservadas (Enter não enviou no meio)
+
+
+async def test_envio_escolhe_username_exato(pw, site):
+    r = await pw.send_message("ana", "oi", _noop)
+    assert r.status == "enviado" and r.thread_id == "999"
+
+
+async def test_usuario_nao_encontrado_nao_chama_before_send(pw, site):
+    called = []
+
+    async def before_send():
+        called.append(1)
+
+    r = await pw.send_message("ninguem.aqui", "oi", before_send)
+    assert r.status == "nao_enviado" and r.motivo == "usuario_nao_encontrado" and not called and not site.sent
+
+
+async def test_limite_de_acao_no_inbox(pw, site):
+    site.mode = "limit_dialog"
+    with pytest.raises(SessionBlocked) as e:
+        await pw.send_message("ana.semijoias", "oi", _noop)
+    assert e.value.motivo == "limite_de_acao" and not site.sent
+
+
+async def test_falha_exibida_e_sem_confirmacao_viram_incerto(pw, site, monkeypatch):
+    monkeypatch.setattr(S, "SEND_CONFIRM_TIMEOUT_S", 2.0)
+    site.send_mode = "fail"
+    r = await pw.send_message("ana.semijoias", "oi", _noop)
+    assert r.status == "incerto" and r.motivo == "falha_exibida"
+    site.send_mode = "silent"
+    r = await pw.send_message("ana.semijoias", "oi de novo", _noop)
+    assert r.status == "incerto" and r.motivo == "envio_nao_confirmado"
+
+
+async def test_ponta_a_ponta_http_com_navegador_real(pw_settings, site, pw):
+    """API completa + Playwright + site falso: status, seguidores, perfil, envio e repetição."""
+    store = Store(pw_settings.db_path)
+    app = create_app(pw_settings, pw, store)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://gw", headers=AUTH,
+                                 timeout=60) as c:
+        st = (await c.get("/status")).json()
+        assert st["session"] == "ok" and st["ds_user_id"] == "111"
+        f = (await c.get("/followers")).json()
+        assert f["count"] == 60
+        p = await c.get("/profiles/ana.semijoias")
+        assert p.status_code == 200 and p.json()["profile_picture_url"].startswith("data:")
+        body = {"username": "oricardohenrique_", "text": "Teste 1\nTeste 2", "idempotency_key": "fase0-1"}
+        r1 = (await c.post("/messages", json=body)).json()
+        r2 = (await c.post("/messages", json=body)).json()
+        assert r1 == r2 == {"status": "enviado", "thread_id": "777"}
+        assert site.sent == ["Teste 1\nTeste 2"]
+        site.mode = "checkpoint"
+        r = await c.post("/messages", json={**body, "idempotency_key": "fase0-2"})
+        assert r.status_code == 423 and r.json()["motivo"] == "checkpoint"
+    store.close()

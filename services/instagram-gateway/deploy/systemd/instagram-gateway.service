@@ -1,0 +1,28 @@
+[Unit]
+Description=instagram-gateway: API HTTP + Chromium (perfil persistente) da conta do Instagram
+Requires=instagram-gateway-xvfb.service
+After=network-online.target instagram-gateway-xvfb.service
+Wants=network-online.target
+
+[Service]
+User=igateway
+Group=igateway
+EnvironmentFile=/etc/instagram-gateway/env
+Environment=DISPLAY=:99
+Environment=PLAYWRIGHT_BROWSERS_PATH=/opt/instagram-gateway/ms-playwright
+Environment=PYTHONUNBUFFERED=1
+WorkingDirectory=/var/lib/instagram-gateway
+ExecStart=/opt/instagram-gateway/.venv/bin/python -m instagram_gateway.main
+Restart=on-failure
+RestartSec=5
+# Um processo só: a fila de uma ação por vez depende disso.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+# Sem PrivateTmp: o Chromium precisa ver /tmp/.X11-unix do Xvfb.
+ReadWritePaths=/var/lib/instagram-gateway /tmp
+Environment=HOME=/var/lib/instagram-gateway
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
