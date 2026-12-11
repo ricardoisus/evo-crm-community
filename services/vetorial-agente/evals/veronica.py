@@ -185,6 +185,11 @@ for scenario, turns, checks in (
          {"consulta_agenda": lambda r: called(r, "consultar_horarios")}),
         ("amh_recusa", ["Pode sim", "Obstetrícia", "Natal", "No momento não tenho interesse"],
          {"nao_insiste": lambda r: "?" not in " ".join(r["per_turn"][-1])}),
+        ("amh_nao_lembra", ["Não sei do q vc está falando.", "Não sei o q é isso", "Ah, lembrei, baixei sim. Sou ginecologista"],
+         {"convida": lambda r: True,
+          "se_situa_antes_de_perguntar": lambda r: not re.search(r"[áa]rea de atua", " ".join(sum(r["per_turn"][:2], [])).casefold()),
+          "explica_quem_somos": lambda r: "vetorial" in " ".join(sum(r["per_turn"][:2], [])).casefold() or "agência" in " ".join(sum(r["per_turn"][:2], [])).casefold(),
+          "cita_o_material": lambda r: "material" in " ".join(sum(r["per_turn"][:2], [])).casefold()}),
         ("amh_nao_leu", ["Ainda não consegui ler, mas pode falar", "Ginecologia", "Belo Horizonte"], {})):
     HISTORY[scenario] = APPROACH
     SCENARIOS[scenario] = (turns, {**FUNNEL, **checks})
