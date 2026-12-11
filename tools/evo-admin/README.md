@@ -61,8 +61,10 @@ aparecem para o modelo. Isso depende da imagem do processor com a correção em 
 docker buildx build --platform linux/amd64 --build-arg VCS_REF=$(git rev-parse --short HEAD) \
   -t ghcr.io/ricardoisus/evo-crm-community/evo-processor-vetorial:vetorial-<sha7> --push services/evo-processor-vetorial
 ```
-Deploy: trocar só a imagem do serviço `05_evo_processor_evo_processor` pelo Portainer (mesmo procedimento do
-`agent-control.py`), com backup do compose. **Rollback:** voltar à imagem anterior
+Deploy: `python3 services/evo-processor-vetorial/deploy-processor-imagem.py <imagem@digest> [--dry-run]` (Portainer pelo
+netns, backup do compose em `manager01:/root/evo_crm/backups/processor-<data>/`).
+**Em produção desde 09/12/2026:** `ghcr.io/ricardoisus/evo-crm-community/evo-processor-vetorial@sha256:47a4b5b4…2aba`
+(commit 140eb9e; backup `processor-20261209-195104`). **Rollback:** rodar o script com
 `evoapicloud/evo-ai-processor-community@sha256:75b090e811b23afac0846dbd739824272f1543a9d3cc756af9e411adcf846e48`.
 Sem migrações: a camada troca `custom_tools.py` e acrescenta a rota de transcrição por agente.
 
