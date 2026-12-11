@@ -71,11 +71,13 @@ Liga por vínculo canal↔agente nativo, nunca global. Requer CRM com a coluna
 `agent_bot_inboxes.audio_transcription_enabled` e o processor com a rota `/vetorial/transcribe`.
 Ativar/desativar (padrão: desligado):
 ```bash
-curl -X POST "$EVO_API/api/v1/inboxes/<inbox_id>/set_agent_bot" -H "api_access_token: $EVO_API_ACCESS_TOKEN" \
-  -H 'Content-Type: application/json' \
-  -d '{"agent_bot":"<agent_bot_id>","agent_bot_config":{"audio_transcription_enabled":true}}'
+python3 tools/evo-admin/transcricao_canal.py <inbox_id> <agent_bot_id> true    # false para desligar
 ```
-(só a chave enviada em `agent_bot_config` muda; as demais opções do vínculo ficam como estão.)
+O script reenvia status/etiquetas atuais do vínculo: o `set_agent_bot` redefine `allowed_conversation_statuses`
+para `['pending']` se a chave faltar no `agent_bot_config` (aconteceu em 09/12/2026, corrigido na hora).
+Deploy do processor: `services/evo-processor-vetorial/deploy-processor-imagem.py <imagem@digest> <pasta-backup>`.
+ATENÇÃO: o PUT da stack recria o serviço só com o compose; variável posta direto no serviço (`docker service update
+--env-add`) se perde. `EVO_AUTH_BASE_URL` está no compose desde 09/12/2026 (sem ela o processor responde 503 a todo A2A).
 Usa a chave cadastrada no próprio agente (OpenAI); agente sem chave própria → sem transcrição, mensagem segue como antes.
 
 ## Testes
