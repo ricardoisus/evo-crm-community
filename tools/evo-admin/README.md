@@ -77,7 +77,7 @@ python3 tools/evo-admin/transcricao_canal.py <inbox_id> <agent_bot_id> true    #
 ```
 O script reenvia status/etiquetas atuais do vínculo: o `set_agent_bot` redefine `allowed_conversation_statuses`
 para `['pending']` se a chave faltar no `agent_bot_config` (aconteceu em 09/12/2026, corrigido na hora).
-Deploy do processor: `services/evo-processor-vetorial/deploy-processor-imagem.py <imagem@digest> <pasta-backup>`.
+Deploy do processor: ver o comando acima (`deploy-processor-imagem.py <imagem@digest> [--dry-run]`).
 ATENÇÃO: o PUT da stack recria o serviço só com o compose; variável posta direto no serviço (`docker service update
 --env-add`) se perde. `EVO_AUTH_BASE_URL` está no compose desde 09/12/2026 (sem ela o processor responde 503 a todo A2A).
 Usa a chave cadastrada no próprio agente (OpenAI); agente sem chave própria → sem transcrição, mensagem segue como antes.
